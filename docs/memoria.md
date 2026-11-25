@@ -13,13 +13,14 @@ seguido el proyecto. El detalle para mantener el código está en la
 2. [Qué datos anonimiza](#2-qué-datos-anonimiza)
 3. [Cómo se detectan los datos](#3-cómo-se-detectan-los-datos)
 4. [Cómo se anonimiza un documento](#4-cómo-se-anonimiza-un-documento)
-5. [Metadatos](#5-metadatos)
-6. [Privacidad del propio servicio](#6-privacidad-del-propio-servicio)
-7. [Interfaz y API](#7-interfaz-y-api)
-8. [Evaluación](#8-evaluación)
-9. [Métricas](#9-métricas)
-10. [Despliegue](#10-despliegue)
-11. [Limitaciones conocidas](#11-limitaciones-conocidas)
+5. [Seudonimización reversible](#5-seudonimización-reversible)
+6. [Metadatos](#6-metadatos)
+7. [Privacidad del propio servicio](#7-privacidad-del-propio-servicio)
+8. [Interfaz y API](#8-interfaz-y-api)
+9. [Evaluación](#9-evaluación)
+10. [Métricas](#10-métricas)
+11. [Despliegue](#11-despliegue)
+12. [Limitaciones conocidas](#12-limitaciones-conocidas)
 
 ---
 
@@ -260,7 +261,79 @@ Detalle: [referencia técnica](referencia_tecnica.md#red-de-seguridad-y-verifica
 
 ---
 
-## 5. Metadatos
+## 5. Seudonimización reversible
+
+Además de anonimizar, el servicio puede **seudonimizar** un Word, un Markdown o un texto: cambiar
+cada dato personal por una etiqueta numerada (`[PERSONA_1]`, `[DNI_1]`) y guardar aparte, cifrada,
+la tabla que dice qué dato hay detrás de cada etiqueta. Sirve para pasar un documento por un modelo
+de lenguaje externo sin que vea los datos, y después devolverlos al texto que el modelo responde.
+
+**Seudonimizar no es anonimizar**: con la tabla y su contraseña los datos se recuperan, así que el
+documento con etiquetas sigue conteniendo datos personales (RGPD, artículo 4.5). La pantalla y el
+informe lo dicen. Viene **desactivada** y se activa por configuración: el servidor del
+ayuntamiento va sin HTTPS, y sin HTTPS la contraseña viaja sin cifrar por la red.
+
+### El recorrido
+
+```mermaid
+flowchart TD
+    A["El usuario sube el documento<br/>y escribe una contraseña<br/>(12 caracteres o más)"] --> B["El servidor convierte la contraseña<br/>en una clave y la olvida;<br/>la clave solo vive en memoria"]
+    B --> C["Detectar los datos personales<br/>(la misma detección que al anonimizar)"]
+    C --> D["Cada dato pasa a su etiqueta:<br/>el mismo dato, la misma etiqueta"]
+    D --> E["Cifrar la tabla<br/>etiqueta → dato"]
+    E --> F["Descargar el documento con etiquetas<br/>y la tabla cifrada (.tabla)"]
+    F --> G["El usuario pasa el documento<br/>por el modelo de lenguaje"]
+    G --> H["Pestaña «Recuperar datos»:<br/>la respuesta del modelo,<br/>la tabla y la contraseña"]
+    H --> I["El servidor abre la tabla<br/>y devuelve los datos a su sitio,<br/>sin guardar nada"]
+```
+
+Leído como texto: el usuario sube el documento con una contraseña; el servidor la convierte en una
+clave y no la guarda; detecta los datos igual que al anonimizar y cambia cada uno por su etiqueta;
+cifra la tabla con la clave y entrega el documento con etiquetas y la tabla. El usuario pasa el
+documento por el modelo de lenguaje y, con la respuesta, la tabla y la contraseña, recupera los
+datos en la pestaña «Recuperar datos».
+
+**Qué se queda en el servidor**: el original se borra al terminar; el documento con etiquetas y la
+tabla, **siempre cifrada**, se guardan seis horas para descargarlos y se borran solos. La
+contraseña no se guarda nunca, y la recuperación no guarda nada.
+
+### Las etiquetas
+
+- **Numeradas por tipo**, en el orden del documento: la primera persona es `[PERSONA_1]`, la
+  segunda `[PERSONA_2]`; el primer DNI, `[DNI_1]`. En mayúsculas y sin tildes, porque un modelo
+  puede quitarlas pero nunca las pone.
+- **El mismo dato, la misma etiqueta**, aunque esté escrito distinto: «TERESA NAVARRO» y «Teresa
+  Navarro», o «611 203 945» y «+34 611203945». Pero «Sra. López» y «María López Pérez» llevan
+  etiquetas distintas: unir por error a dos personas cambiaría sus nombres al recuperar.
+- **Lo que no es texto corrido** de un Word (controles de formulario, formas) lleva el marcador de
+  su tipo (`[NOMBRE]`) y las imágenes se tapan: eso no se puede recuperar, y el informe dice
+  cuántos datos son.
+
+### La tabla y la contraseña
+
+La tabla se cifra con **AES-256-GCM**, un cifrado estándar (el mismo que protege las páginas web
+seguras): sin la contraseña es ilegible, y si alguien cambia un solo byte, se nota. La clave sale de la contraseña
+con **scrypt**, un cálculo lento a propósito: probar contraseñas a ciegas cuesta mucho. **Si se
+pierde la contraseña o la tabla, los datos no se recuperan**: nadie puede, tampoco el servicio. El
+documento con etiquetas sigue sirviendo, pero ya solo con etiquetas.
+
+### La recuperación
+
+- **Exacta**: si se le da el documento con etiquetas tal cual salió, cada dato vuelve a su sitio
+  como estaba escrito (en texto y Markdown, idéntico al original).
+- **Tolerante**: con la respuesta del modelo, reconoce la etiqueta aunque la haya cambiado:
+  `[Persona_1]`, `{PERSONA_1}`, `[PERSONA 1]`, `[PERSON_1]` o `**PERSONA_1**` vuelven a ser el
+  nombre. No adivina: una etiqueta que no está en la tabla (`[PERSONA_9]`) se deja como está y se
+  avisa, y «la persona 1 de la lista» es texto normal.
+
+Medición: 23 documentos con 102 datos, ninguno queda a la vista, los 23 vuelven idénticos, y las
+etiquetas alteradas de seis formas se recuperan todas.
+
+Detalle: [referencia técnica](referencia_tecnica.md#seudonimización-reversible).
+
+---
+
+## 6. Metadatos
 
 Un PDF lleva más información que la que se ve en la página: el autor y el programa con que se creó,
 fechas, comentarios con el nombre de quien los escribió, marcadores, ficheros adjuntos, versiones
@@ -308,7 +381,7 @@ Detalle y lista completa: [referencia técnica](referencia_tecnica.md#metadatos-
 
 ---
 
-## 6. Privacidad del propio servicio
+## 7. Privacidad del propio servicio
 
 El anonimizador maneja documentos con datos personales, así que también tiene que cuidar los
 suyos:
@@ -332,7 +405,7 @@ Detalle: [referencia técnica](referencia_tecnica.md#retención-registro-y-acces
 
 ---
 
-## 7. Interfaz y API
+## 8. Interfaz y API
 
 **La página web** (en la dirección del servicio) permite:
 
@@ -366,7 +439,7 @@ Detalle: [interfaz](referencia_tecnica.md#interfaz-web) y [API](referencia_tecni
 
 ---
 
-## 8. Evaluación
+## 9. Evaluación
 
 ### Documentos de prueba
 
@@ -406,7 +479,7 @@ Detalle de cómo se cuenta y cómo se mide: [referencia técnica](referencia_tec
 
 ---
 
-## 9. Métricas
+## 10. Métricas
 
 Medición de referencia (**c8**), 18 de noviembre de 2026:
 
@@ -462,7 +535,7 @@ El informe de calidad completo, para quien no ha seguido el trabajo, está en
 
 ---
 
-## 10. Despliegue
+## 11. Despliegue
 
 El anonimizador se entrega como una **imagen Docker**: un paquete que lleva dentro el programa, sus
 librerías y los modelos de inteligencia artificial, y que se arranca con una orden. **No necesita
@@ -475,7 +548,7 @@ las decisiones técnicas del despliegue, en la [referencia técnica](referencia_
 
 ---
 
-## 11. Limitaciones conocidas
+## 12. Limitaciones conocidas
 
 - **Domicilios dentro de una frase.** Un domicilio escrito en mitad de un párrafo («domiciliado en
   Ctra. de España, 60, Entresuelo Centro, 08002 Barcelona») puede quedar sin detectar, con su
