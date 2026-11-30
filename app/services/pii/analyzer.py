@@ -1195,6 +1195,30 @@ _DIRECCION_PROSA_RE = re.compile(
     r")"
 )
 
+# Domicilio en prosa tras un verbo de residencia, sin codigo postal ni "número":
+# "reside en C/ dels Tarongers, 3, bajo", "amb domicili al carrer de la Séquia,
+# 21".  El verbo dice que lo que sigue es un domicilio, asi que basta el tipo de
+# via, el nombre con mayuscula y el portal tras una coma; luego, si los hay,
+# piso, puerta o "bajo".  Sin el verbo sigue haciendo falta "número" (arriba).
+_TRAS_RESIDENCIA = (
+    r"(?i:resid(?:e|en|ente|entes|[ií]a)|domiciliad[oa]s?|domiciliat|domiciliada|"
+    r"con[ \t]+domicilio|amb[ \t]+domicili|domicili|con[ \t]+residencia|amb[ \t]+resid[eè]ncia|"
+    r"viv(?:e|en|[ií]a)|viu(?:en)?|empadronad[oa]s?|empadronat|empadronada)"
+    r"[ \t]+(?i:en[ \t]+(?:la|el|l')?|a[ \t]+(?:la|l')?|al|als)[ \t]*"
+)
+_DIRECCION_TRAS_DOMICILIO_RE = re.compile(
+    r"(?<![\wÀ-ÿ])" + _TRAS_RESIDENCIA +
+    r"(?P<addr>(?i:" + _VIA_TYPES + r")\.?[ \t]+"
+    r"(?:(?i:de[ \t]+la|de[ \t]+les|de[ \t]+l'|del|dels|de|d')[ \t]*)?"
+    + _NOMBRE_CALLE +
+    r"(?:[ \t]+(?:(?i:de|del|dels|la|les|el|i|y|d')[ \t]+)?" + _NOMBRE_CALLE + r"){0,4}"
+    r",[ \t]*(?:(?i:n[úu]mero|n[úu]m\.?|n\.?[ºo°])[ \t]*)?\d{1,3}[A-Za-z]?\b"
+    r"(?:,?[ \t]+(?:(?i:piso|planta|puerta|porta|pta\.?|escalera|escala|esc\.?)[ \t]*[\wºª]+"
+    r"|(?i:bajo|bajos|baix|baixos|entresuelo|entlo\.?|[áa]tico|[àa]tic)\b"
+    r"|\d{1,2}(?:[ºª]|[ao]\b)(?:[ \t]?[A-Z]\b)?))*"
+    r")"
+)
+
 # Tokenises the trailing municipality candidate.
 _MUNI_TOKEN_RE = re.compile(r"\S+")
 
@@ -1508,6 +1532,47 @@ def es_palabra_comun(palabra: str) -> bool:
     return bool(n) and " " not in n and n in _palabras_comunes()
 
 
+def _con_documentos_validos(merged: list[PiiEntity], candidatos: list[PiiEntity],
+                            text: str) -> list[PiiEntity]:
+    """Un DNI o NIE con letra de control valida no se pierde al resolver solapes.
+
+    Los solapes se resuelven en cadena, cada entidad contra la ultima que se
+    quedo: en "Ionela Popescu Y2654193F ES08 2038..." una persona demasiado
+    larga se comia el NIE y despues la cuenta se comia a la persona, y el NIE
+    salia a la vista.  Si un documento valido no queda dentro de otra entidad,
+    vuelve, y lo que lo pisa se recorta a su alrededor."""
+    from dataclasses import replace
+
+    from app.services.pii.validators_es import is_valid_dni, is_valid_nie
+
+    for d in candidatos:
+        if d.entity_type not in ("ES_DNI", "ES_NIE"):
+            continue
+        valor = text[d.start:d.end]
+        if not (is_valid_dni(valor) if d.entity_type == "ES_DNI" else is_valid_nie(valor)):
+            continue
+        if any(m.start <= d.start and d.end <= m.end for m in merged):
+            continue
+        nuevo = []
+        for m in merged:
+            if m.end <= d.start or m.start >= d.end:
+                nuevo.append(m)
+                continue
+            for a, b in ((m.start, d.start), (d.end, m.end)):
+                trozo = text[a:b] if b > a else ""
+                if re.search(r"[^\W_]{2}", trozo):
+                    a += len(trozo) - len(trozo.lstrip())
+                    b -= len(trozo) - len(trozo.rstrip())
+                    nuevo.append(replace(m, start=a, end=b, text=text[a:b] if m.text else m.text))
+        merged = sorted(nuevo + [d], key=lambda e: (e.start, e.end))
+    return merged
+
+
+# Abreviatura de un nombre de pila justo delante de un nombre ("Mª Desamparados",
+# "M.ª José", "Fco. Javier"): no esta en el padron y se quedaba a la vista.
+_ABREVIATURA_DE_PILA_RE = re.compile(r"(?<![\wÀ-ÿ])(?:M\.?[ªº]\.?|Fco\.)[^\S\r\n]*$")
+
+
 # Tratamiento justo delante de un nombre: "Sr. ", "Dña. ", "Sr. D. ", "D.ª ",
 # "Don ", "Senyora ".  Con el, un apellido que es palabra comun ("Sr. Mas")
 # sigue siendo un nombre.
@@ -1748,6 +1813,7 @@ class PiiAnalyzer:
             [e for e in entities if e.entity_type not in disabled] if disabled else entities
         )
         merged = self._merge_overlaps(candidates)
+        merged = _con_documentos_validos(merged, candidates, text)
 
         # El código postal se deriva de las direcciones detectadas, estén o no
         # activas: el CP es un tipo propio y no puede perderse porque se haya
@@ -2216,6 +2282,13 @@ class PiiAnalyzer:
         "AJUNTAMENT", "AYUNTAMIENTO", "UNIVERSIDAD", "UNIVERSITAT",
         "GENERALITAT", "CATALA", "LABORAL", "EN", "GRAN", "NOU", "SEU",
         "CARTAGENA", "VALENCIA", "MADRID", "BARCELONA",
+        # Cargos: "Primer Teniente de Alcalde" no es una persona.
+        "TENIENTE", "TINENT", "CONCEJAL", "CONCEJALA", "REGIDOR", "REGIDORA",
+        "SECRETARIO", "SECRETARIA", "SECRETARI", "INTERVENTOR", "INTERVENTORA",
+        "TESORERO", "TESORERA", "PRESIDENTE", "PRESIDENTA", "VICEPRESIDENTE",
+        "VICEPRESIDENTA", "ALCALDIA", "GENERAL", "ACCIDENTAL", "PRIMER", "PRIMERO",
+        "SEGUNDO", "SEGON", "TERCER", "TERCERO", "DIPUTADO", "DIPUTADA", "CONSELLER",
+        "CONSELLERA", "DIRECTOR", "DIRECTORA", "JEFE", "JEFA", "CAP",
     }
 
     @staticmethod
@@ -2243,11 +2316,18 @@ class PiiAnalyzer:
                 tras_rotulo = gazetteer.normalize(matches[i].group()) in ("NOMBRE", "NOM")
                 i += 1
                 continue
+            # Una palabra con cifras ("Y2654193F", "ES08") no es de un nombre:
+            # en una fila de tabla sigue al nombre el NIE y la cuenta.
+            if any(c.isdigit() for c in matches[i].group()):
+                i += 1
+                continue
             # Construir la secuencia contigua de palabras capitalizadas.
             run = [matches[i]]
             j = i + 1
             while j < len(matches) and len(run) < 6:
                 if gazetteer.normalize(matches[j].group()) in PiiAnalyzer._NAME_TOKEN_STOP:
+                    break
+                if any(c.isdigit() for c in matches[j].group()):
                     break
                 between = text[run[-1].end():matches[j].start()]
                 stripped = between.strip()
@@ -2334,9 +2414,14 @@ class PiiAnalyzer:
                         and not any(t in _MEASURE_UNITS for t in subn)
                         and not gazetteer.is_toponym(span_text)
                     ):
+                        # "Mª Desamparados": la abreviatura no esta en el padron.
+                        inicio = sub[0].start()
+                        abreviatura = _ABREVIATURA_DE_PILA_RE.search(text[:inicio])
+                        if abreviatura:
+                            inicio = abreviatura.start()
                         entities.append(PiiEntity(
                             entity_type="PERSON",
-                            start=sub[0].start(),
+                            start=inicio,
                             end=fin,
                             score=0.85,
                             source="gazetteer_person",
@@ -3115,7 +3200,8 @@ class PiiAnalyzer:
             return []
         return [
             PiiEntity("ADDRESS", m.start("addr"), m.end("addr"), 0.75, source="deterministic_regex")
-            for m in _DIRECCION_PROSA_RE.finditer(text)
+            for rx in (_DIRECCION_PROSA_RE, _DIRECCION_TRAS_DOMICILIO_RE)
+            for m in rx.finditer(text)
         ]
 
     @staticmethod

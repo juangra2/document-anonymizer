@@ -113,7 +113,24 @@ resolver solapes, para que un tipo apagado no oculte ni sustituya a otro activo.
   son celdas de una tabla. Una persona que se queda en una sola palabra común se descarta, sea
   cual sea el detector. Con un tratamiento delante («Sr. Mas», «Dña. Mas Sola») o tras el rótulo
   de una persona («Solicitante: Mas Sola», «Nombre: Sola») sigue siendo un nombre: en Valencia
-  Mas, Sola o Ferrer son apellidos corrientes.
+  Mas, Sola o Ferrer son apellidos corrientes. Los cargos («Teniente», «Concejal», «Regidor»,
+  «Secretario»…) cuentan como vocabulario: «Primer Teniente de Alcalde» no es una persona. Una
+  palabra con cifras («Y2654193F», «ES08») corta un nombre, y la abreviatura «Mª», «M.ª» o «Fco.»
+  delante va con él.
+- **Tablas de personas** (`pii/columnas.py`, `pdf/tablas.py`): la celda bajo una cabecera de
+  persona («Beneficiario/a», «Nombre y apellidos», «Nom i cognoms») es un nombre aunque no esté en
+  el padrón, si tiene letras y ninguna cifra. La cabecera es una celda hecha solo de palabras de
+  persona («Nombre del curso» no lo es) en una fila con otra cabecera conocida («DNI/NIE», «Cuenta
+  (IBAN)», «Importe»): en un formulario vertical («Nombre ⇥ Teresa…») la celda de al lado es el
+  valor. En Word y Markdown las filas son líneas con las celdas separadas por tabuladores; en un PDF
+  digital las columnas se rehacen por la posición de las palabras, y la tabla acaba en una línea
+  que cruza los bordes de las columnas o tras un hueco de más de dos filas y media.
+- **DNI y NIE válidos**: un DNI o NIE con letra de control válida no se pierde al resolver solapes
+  (`_con_documentos_validos`): si no queda dentro de otra entidad, vuelve, y lo que lo pisa se recorta.
+- **Domicilio tras un verbo de residencia**: «reside en C/ dels Tarongers, 3, bajo», «amb domicili
+  al carrer de la Séquia, 21». Sin código postal ni «número», una dirección en prosa solo se
+  reconoce detrás de «reside en», «con domicilio en», «domiciliado en», «amb domicili al», «viu a»…:
+  tipo de vía, nombre con mayúscula, portal tras una coma y, si los hay, piso, puerta o «bajo».
 - **Identificadores y ficheros**: una palabra con guiones bajos (`NER_USE_GPU`) nunca es una
   persona, salvo el nombre de un fichero adjunto con el del interesado (`TFM_Nombre_Apellido.pdf`),
   y un nombre de fichero con extensión (`referencia_tecnica.md`) nunca es un número de expediente.
@@ -131,7 +148,8 @@ resolver solapes, para que un tipo apagado no oculte ni sustituya a otro activo.
   - un IBAN o un teléfono partido en dos líneas se une.
 - **Barrido**: en el camino digital, un dato detectado se tacha en **todas** sus apariciones del
   documento, también donde no se detectó por sí solo (trozos de direcciones partidas, el nombre sin
-  la etiqueta).
+  la etiqueta). No tacha donde el filtro institucional apartó un contacto de la institución (su
+  pie, su membrete): un vecino del mismo municipio comparte código postal y municipio.
 
 ---
 
@@ -219,7 +237,15 @@ la barra del valor tampoco muerde el rótulo de encima.
   se quitan con el marcador `[OBJETO ELIMINADO]`.
 - **Imágenes incrustadas**: JPEG y PNG pasan por el camino de imágenes (tachado dentro de la imagen,
   copia de DNI tapada entera, sin metadatos); las de otros formatos (EMF, WMF, GIF…), que no se
-  pueden revisar, se quitan con `[IMAGEN ELIMINADA]`.
+  pueden revisar, se quitan con `[IMAGEN ELIMINADA]`. Una imagen que se ve más pequeña que
+  `OCR_IMAGEN_MINIMA` de la página (por su `wp:extent` frente a `w:pgSz`: un logo, el emblema de la
+  cabecera) no se lee, como en un PDF; solo se le quitan los metadatos. Un Word no tiene páginas:
+  el camino de imágenes no deja avisos de «página tachada»; el informe lleva
+  `images_redacted_in_full` (parte —`header`, `footer`, `body`, `notes`—, número dentro de ella y
+  motivo), y la pantalla y el informe en PDF dicen «la imagen de la cabecera», «la imagen 2 del cuerpo».
+- **Avance**: un Word avanza por partes (`progress.PARTS`): cada imagen que se lee, cada bloque de
+  texto que se analiza y la comprobación final. `GET /jobs/{id}` lo dice en `progress.unit`
+  (`pages` o `parts`) y la pantalla enseña «parte N de M (imágenes y texto)».
 - **Comprobaciones al entregar**: el Word se vuelve a abrir (zip sano y python-docx) o no se entrega;
   el verificador (`paquete.verificar`) busca cada valor detectado en el texto, los atributos y las
   relaciones de todas las partes de la salida, y si queda alguno el informe pide revisión.
@@ -437,15 +463,21 @@ lee como texto); `comprobar` cuenta los campos al subirlo, con el tope de Excel
   con un mínimo configurable, página a página. Una zona de lectura mecánica completa (dos o más
   líneas largas de mayúsculas, cifras y «<», con diez rellenos «<» como poco) basta sola: es el
   reverso, que no lleva rótulo, y en una foto girada el OCR lee los rellenos aunque no el «IDESP».
+  Una línea leída entera cuenta aunque el OCR le cuele un par de signos (una coma, unas comillas
+  angulares), si tiene 20 caracteres o más y tres «<» como poco: EasyOCR lee cada línea de un
+  trozo y un signo de más la partía en tramos cortos.
   En una imagen suelta (también la incrustada en un Word o un Excel) la copia se tacha entera. En
   una copia de DNI escaneada en un PDF se intenta tachar solo
   la tarjeta: se pinta la región, se vuelve a pasar OCR y, si queda texto legible fuera, se tacha la
   página entera. Si el documento entero se clasifica como copia o autoliquidación, la decisión se
   propaga a sus páginas.
 - **Imágenes pegadas** (`pdf/imagenes_pegadas.py`): en una página con texto, cada imagen que cubre
-  al menos el 1 % se lee recortada, con sus propios píxeles y probando los giros. Si es una copia de
-  un documento de identidad, se tapa la imagen entera; si no, se tachan los datos leídos en ella.
-  Después se relee el recorte tachado. Una imagen con el formulario escrito encima es un **fondo**
+  al menos el 1 % se lee recortada, con sus propios píxeles y probando los giros (EasyOCR). Si es una
+  copia de un documento de identidad, se tapa la imagen entera. Si lleva otro texto, pasa por el
+  **mismo camino que una imagen dentro de un Word** (`procesador_de_imagenes`: MinerU, barras
+  ajustadas palabra a palabra y a la tinta, red de seguridad) y sus píxeles se sustituyen en la
+  página (`replace_image`); antes se tachaba con la lectura por líneas de EasyOCR y barras estimadas
+  por la anchura de los caracteres, y asomaban trozos de los datos. Sin texto, no se toca. Una imagen con el formulario escrito encima es un **fondo**
   (`pdf/fondos.py`: al menos seis líneas de texto repartidas sobre ella, dibujadas después), no una
   copia; un sello sobre una copia no la convierte en fondo. Una firma pegada no se tapa entera.
 - **Planos de obra** (`pdf/plan_pages.py`, `vision/titleblock.py`): páginas A2 o mayores, sin
@@ -672,7 +704,7 @@ Documentación interactiva en `/docs`.
 |---|---|
 | `GET /entity-types` | Catálogo de tipos |
 | `POST /jobs` | Encola un PDF, una imagen (JPEG, PNG, TIFF), un Word (.docx) o un Excel (.xlsx). **202** al terminar la subida, con `Location: /jobs/{id}` |
-| `GET /jobs/{id}` | Estado, posición en cola, avance por páginas, avisos, resumen o error |
+| `GET /jobs/{id}` | Estado, posición en cola, avance (por páginas; en un Word, por partes), avisos, resumen o error |
 | `GET /jobs/{id}/result?output=pdf\|zip` | El PDF anonimizado (o PDF + `report.json` en ZIP) |
 | `GET /jobs/{id}/report` | Informe completo en JSON |
 | `POST /jobs/{id}/stop` | Parar y entregar lo procesado |

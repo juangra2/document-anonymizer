@@ -75,12 +75,29 @@ _DNI_SIGNALS = _DNI_STRONG_SIGNALS + _DNI_WEAK_SIGNALS
 _MRZ_LINEA = re.compile(r"[A-Z0-9<]{25,}")
 _MRZ_LINEAS_MIN = 2
 _MRZ_RELLENOS_MIN = 10
+# Una linea leida entera como MRZ aunque el OCR haya colado algun signo (una
+# coma, unas comillas angulares): EasyOCR lee cada linea de la MRZ de un trozo,
+# y un signo de mas la partia en tramos cortos (el reverso pegado en un PDF).
+_MRZ_LINEA_LEIDA_MIN = 20
+_MRZ_LINEA_RELLENOS_MIN = 3
+_MRZ_SIGNOS_COLADOS_MAX = 2
+
+
+def _linea_mrz_leida(linea: str) -> str | None:
+    """La linea, si es una linea de MRZ con a lo sumo un par de signos colados."""
+    t = linea.replace(" ", "")
+    if len(t) < _MRZ_LINEA_LEIDA_MIN or t.count("<") < _MRZ_LINEA_RELLENOS_MIN:
+        return None
+    colados = sum(1 for c in t if not ("A" <= c <= "Z" or c.isdigit() or c == "<"))
+    return t if colados <= _MRZ_SIGNOS_COLADOS_MAX else None
 
 
 def _zona_mrz(norm_text: str) -> bool:
     lineas = []
     for linea in norm_text.splitlines():
-        lineas += [t for t in _MRZ_LINEA.findall(linea.replace(" ", "")) if "<" in t]
+        tramos = [t for t in _MRZ_LINEA.findall(linea.replace(" ", "")) if "<" in t]
+        leida = None if tramos else _linea_mrz_leida(linea)
+        lineas += tramos or ([leida] if leida else [])
     return len(lineas) >= _MRZ_LINEAS_MIN and sum(t.count("<") for t in lineas) >= _MRZ_RELLENOS_MIN
 
 # --- B2: autoliquidación tributaria ----------------------------------------

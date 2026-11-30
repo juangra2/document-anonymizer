@@ -43,6 +43,7 @@ from lxml import etree
 from app.core.errors import OfficeMacrosError, ProcessingError, UnsupportedDocumentError
 from app.schemas.report import CONTENT_NOT_REVIEWED, CodedWarning, ProcessingReport
 from app.services.office.barrido import barrer
+from app.services import progress
 from app.services.office.paquete import (
     Paquete,
     Plazo,
@@ -244,14 +245,71 @@ def _formato_imagen(datos: bytes) -> str | None:
     return None
 
 
-def _imagenes(paq: Paquete, procesar: Callable[[Path, Path, str], object], cuenta: Counter
-              ) -> list[object]:
-    """Cada imagen JPEG o PNG por el camino de imagenes; las demas, fuera."""
-    informes = []
-    usadas = set()
+_EMU_POR_TWIP = 635          # 914400 EMU por pulgada, 1440 twips por pulgada
+_A4_EN_EMU = (7560000, 10692000)
+
+
+def _donde_y_tamano(paq: Paquete) -> tuple[dict[str, tuple[str, int]], dict[str, float]]:
+    """De cada imagen: donde esta la primera vez ("header", 1) / ("body", 2), y
+    la mayor fraccion de la pagina que ocupa donde se ve (por su `wp:extent`)."""
+    ancho, alto = _A4_EN_EMU
+    cuerpo = paq.xml("word/document.xml")
+    pagina = next(cuerpo.iter(w("pgSz")), None) if cuerpo is not None else None
+    if pagina is not None and pagina.get(w("w")) and pagina.get(w("h")):
+        ancho, alto = int(pagina.get(w("w"))) * _EMU_POR_TWIP, int(pagina.get(w("h"))) * _EMU_POR_TWIP
+    donde: dict[str, tuple[str, int]] = {}
+    fraccion: dict[str, float] = {}
     for nombre in paq.nombres("word/"):
-        if _PARTES_DE_TEXTO.match(nombre):
-            usadas |= set(paq.destinos(nombre).values())
+        m = _PARTES_DE_TEXTO.match(nombre)
+        if not m:
+            continue
+        parte = re.sub(r"\d+$", "", m.group(1))
+        parte = {"document": "body", "footnotes": "notes", "endnotes": "notes"}.get(parte, parte)
+        destinos = paq.destinos(nombre)
+        cuantas = sum(1 for d in donde.values() if d[0] == parte)
+        for dibujo in paq.xml(nombre).iter(w("drawing")):
+            extent = next(dibujo.iter(f"{{{WP}}}extent"), None)
+            for e in dibujo.iter():
+                destino = destinos.get(next((v for k, v in e.attrib.items()
+                                             if etree.QName(k).namespace == R), None), "")
+                if not destino.startswith("word/media/"):
+                    continue
+                if destino not in donde:
+                    cuantas += 1
+                    donde[destino] = (parte, cuantas)
+                if extent is not None:
+                    area = int(extent.get("cx", 0)) * int(extent.get("cy", 0))
+                    fraccion[destino] = max(fraccion.get(destino, 0.0), area / (ancho * alto))
+                else:
+                    fraccion[destino] = 1.0           # sin tamaño: como si fuera grande
+    return donde, fraccion
+
+
+def _imagenes_que_se_leen(paq: Paquete) -> list[str]:
+    """Las imagenes que pasaran por el camino de las imagenes (para el avance)."""
+    from app.core.config import settings
+
+    _, fraccion = _donde_y_tamano(paq)
+    return [n for n in paq.nombres("word/media/")
+            if _formato_imagen(paq.partes[n]) is not None and fraccion.get(n, 1.0) >= settings.ocr_imagen_minima]
+
+
+def _imagenes(paq: Paquete, procesar: Callable[[Path, Path, str], object], cuenta: Counter,
+              enteras: list | None = None, avanzar: Callable[[], None] | None = None) -> list[object]:
+    """Cada imagen JPEG o PNG por el camino de imagenes; las demas, fuera.
+
+    Una imagen que se ve mas pequena que `ocr_imagen_minima` de la pagina (un
+    logo, el emblema de la cabecera) no se lee, como en un PDF: solo se le quitan
+    los metadatos.  Un Word no tiene paginas: los avisos de "pagina tachada" del
+    camino de las imagenes no salen como tales, y en `enteras` queda que imagen
+    se tapo entera, donde esta y por que."""
+    from app.core.config import settings
+    from app.schemas.report import ImageRedactedInFull
+    from app.services import notices
+    from app.services.image.imagen import solo_metadatos_imagen
+
+    informes = []
+    donde, fraccion = _donde_y_tamano(paq)
     with tempfile.TemporaryDirectory() as tmp:
         for nombre in paq.nombres("word/media/"):
             datos = paq.partes[nombre]
@@ -261,9 +319,23 @@ def _imagenes(paq: Paquete, procesar: Callable[[Path, Path, str], object], cuent
             entrada = Path(tmp) / f"e.{formato}"
             salida = Path(tmp) / f"s.{formato}"
             entrada.write_bytes(datos)
-            informes.append(procesar(entrada, salida, formato))
+            if fraccion.get(nombre, 1.0) < settings.ocr_imagen_minima:
+                solo_metadatos_imagen(entrada, salida, formato)
+                paq.partes[nombre] = salida.read_bytes()
+                cuenta["images"] += 1
+                continue
+            if avanzar is not None:
+                avanzar()
+            with notices.track(lambda aviso: None):
+                informe = procesar(entrada, salida, formato)
+            informes.append(informe)
             paq.partes[nombre] = salida.read_bytes()
             cuenta["images"] += 1
+            motivos = [p.reason for p in (getattr(informe, "pages_redacted_by_content", None) or [])
+                       + (getattr(informe, "pages_redacted_in_full", None) or [])]
+            if motivos and enteras is not None:
+                parte, n = donde.get(nombre, ("body", 0))
+                enteras.append(ImageRedactedInFull(part=parte, index=n, reason=motivos[0]))
     # Imagenes que no se pueden revisar (EMF, WMF, GIF, SVG...): fuera.
     for nombre in paq.nombres("word/"):
         if not _PARTES_DE_TEXTO.match(nombre):
@@ -415,6 +487,7 @@ def _sin_etiqueta(texto: str, inicio: int, fin: int, tipo: str) -> tuple[int, in
 def _spans(bloque: Bloque, analyzer, mode: str) -> list[tuple[int, int, str]]:
     from app.services.layout.zone_config import ALL_PII_TYPES
     from app.services.pii.analyzer import es_palabra_comun, presentado_como_persona
+    from app.services.pii.columnas import celdas_de_persona
 
     tipos = set(ALL_PII_TYPES)
     entidades = analyzer.analyze(bloque.texto, mode=mode, zone_type=None, context_text=bloque.texto)
@@ -426,6 +499,10 @@ def _spans(bloque: Bloque, analyzer, mode: str) -> list[tuple[int, int, str]]:
              if not (t == "PERSON" and len(bloque.texto[a:b].split()) == 1
                      and es_palabra_comun(bloque.texto[a:b])
                      and not presentado_como_persona(bloque.texto, a))]
+    # La celda bajo una cabecera de persona ("Beneficiario/a") es un nombre,
+    # este o no en el padron (ver pii/columnas.py).
+    if "PERSON" not in analyzer.disabled_types:
+        spans += [(a, b, "PERSON") for a, b in celdas_de_persona(bloque.texto)]
     # Sin solapes: gana el mas largo.
     salida: list[tuple[int, int, str]] = []
     for s in sorted(spans, key=lambda x: (x[0], -(x[1] - x[0]))):
@@ -469,15 +546,28 @@ def anonimizar_docx(entrada: Path, salida: Path, analyzer, procesar_imagen, job_
     paq = _abrir(Path(entrada))
     cuenta: Counter = Counter()
     _limpiar_paquete(paq, cuenta)
-    informes_imagen = _imagenes(paq, procesar_imagen, cuenta)
-
+    # Avance por partes (un Word no tiene paginas): cada imagen que se lee, cada
+    # bloque de texto que se analiza y la comprobacion final.
     partes = [n for n in paq.nombres("word/") if _PARTES_DE_TEXTO.match(n)]
+    total = (len(_imagenes_que_se_leen(paq)) + sum(len(bloques(paq.xml(n))) for n in partes) + 1)
+    anunciar = progress.claim(total, progress.PARTS)
+    hechas = iter(range(total))
+
+    def avanzar() -> None:
+        anunciar(next(hechas, total - 1))
+
+    enteras: list = []
+    informes_imagen = _imagenes(paq, procesar_imagen, cuenta, enteras, avanzar)
+    # Despues de las imagenes: las que no se pueden revisar dejan un texto en su sitio.
+    por_parte = {nombre: bloques(paq.xml(nombre)) for nombre in partes}
+
     por_bloque = []
     valores: dict[str, str] = {}
     for nombre in partes:
-        for n, bloque in enumerate(bloques(paq.xml(nombre))):
+        for n, bloque in enumerate(por_parte[nombre]):
             if n % 200 == 0:
                 plazo.comprobar()
+            avanzar()
             spans = _spans(bloque, analyzer, mode)
             por_bloque.append((bloque, spans, nombre))
             for a, b, tipo in spans:
@@ -508,6 +598,7 @@ def anonimizar_docx(entrada: Path, salida: Path, analyzer, procesar_imagen, job_
     sin_etiqueta = tipos - con_etiqueta if asignador is not None else Counter()
 
     paq.guardar(Path(salida))
+    avanzar()                                       # la comprobacion final
     _comprobar_que_se_abre(Path(salida))
     quedan = verificar(Path(salida), list(valores), enteras=True)
     residuales, avisos, motivos = revisar(Path(salida), analyzer, mode, quedan)
@@ -532,6 +623,7 @@ def anonimizar_docx(entrada: Path, salida: Path, analyzer, procesar_imagen, job_
         metadata_removed=quitado,
         treatment="pseudonymize" if asignador is not None else "anonymize",
         pseudonym_unrecoverable=dict(sin_etiqueta),
+        images_redacted_in_full=sorted(enteras, key=lambda i: (i.part != "header", i.part, i.index)),
         redaction_strategy="docx_text_replacement",
         processing_ms=int((perf_counter() - empezado) * 1000),
         ocr={"enabled": bool(informes_imagen), "images_processed": len(informes_imagen)},

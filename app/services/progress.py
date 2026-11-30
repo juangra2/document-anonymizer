@@ -30,15 +30,23 @@ def _noop(_page_index: int) -> None:
     return None
 
 
+#: Unidades del avance: un PDF avanza por paginas; un Word, que no tiene, por
+#: partes (cada imagen que se lee, cada bloque de texto, la comprobacion final).
+PAGES = "pages"
+PARTS = "parts"
+
+
 class _Reporter:
     def __init__(self, callback: ProgressCallback) -> None:
         self._callback = callback
         self._claimed = False
+        self.unidad = PAGES
 
-    def claim(self, total_pages: int) -> PageCallback:
+    def claim(self, total_pages: int, unidad: str = PAGES) -> PageCallback:
         if self._claimed:
             return _noop
         self._claimed = True
+        self.unidad = unidad
         pages = max(0, int(total_pages))
         self._callback(0, pages)
 
@@ -65,13 +73,20 @@ def track(callback: ProgressCallback) -> Iterator[None]:
         _local.reporter = previous
 
 
-def claim(total_pages: int) -> PageCallback:
+def claim(total_pages: int, unidad: str = PAGES) -> PageCallback:
     """Reclama el aviso de avance y devuelve con qué anunciar cada página.
 
     Devuelve una función inerte si ya lo reclamó un bucle más externo o si
     nadie está escuchando, de modo que el llamador no necesita comprobar nada.
+    `unidad`: PAGES (un PDF) o PARTS (un Word).
     """
     reporter: _Reporter | None = getattr(_local, "reporter", None)
     if reporter is None:
         return _noop
-    return reporter.claim(total_pages)
+    return reporter.claim(total_pages, unidad)
+
+
+def unidad() -> str:
+    """La unidad del avance que se esta anunciando en este hilo."""
+    reporter: _Reporter | None = getattr(_local, "reporter", None)
+    return reporter.unidad if reporter is not None else PAGES

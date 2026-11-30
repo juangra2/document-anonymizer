@@ -37,7 +37,8 @@ from app.services.layout.zone_config import ALL_PII_TYPES, get_detector_config
 from app.services.pdf.extractor import extract_page_text, rects_for_span
 from app.services.pdf.inspector import inspect_pdf_for_phase1, pagina_necesita_ocr
 from app.services.pdf.full_redaction import classify_pages
-from app.services.pdf.imagenes_pegadas import revisar_imagenes
+from app.services.pdf.imagenes_pegadas import procesador_de_imagenes, revisar_imagenes
+from app.services.pdf.tablas import celdas_de_persona_en_pagina
 from app.services.pdf.limpieza import integrar_anotaciones, limpiar_para_entregar
 from app.services.pdf.plan_pages import is_plan_page, redact_plan_page
 from app.services.pii.analyzer import PiiAnalyzer
@@ -172,7 +173,8 @@ def _fusionar_rects(rects: list[fitz.Rect]) -> list[fitz.Rect]:
 
 
 def tachar_todas_las_apariciones(doc: fitz.Document, entidades: list[PiiEntity],
-                                 analyzer: PiiAnalyzer, excluir: set[int] = frozenset()) -> int:
+                                 analyzer: PiiAnalyzer, excluir: set[int] = frozenset(),
+                                 institucionales: dict[int, list[fitz.Rect]] | None = None) -> int:
     """Tacha en TODO el documento cada aparicion de un valor ya detectado.
 
     El dato se detecta en un sitio y vuelve a aparecer en otro donde no se
@@ -214,6 +216,11 @@ def tachar_todas_las_apariciones(doc: fitz.Document, entidades: list[PiiEntity],
             for trozo in trozos:
                 if _clave_de_busqueda(trozo.strip(".,;:()")) in texto:
                     rects.extend(_buscar(page, trozo))
+        # No donde el filtro aparto el contacto de la institucion (su pie, su
+        # membrete): un vecino del mismo municipio comparte codigo postal, y el
+        # trozo "46999 Vilanova de l'Horta" de su direccion tocaria el del pie.
+        protegidos = (institucionales or {}).get(page.number, [])
+        rects = [r for r in rects if not any(r.intersects(p) for p in protegidos)]
         # Una sola aplicacion por pagina.  Sin tocar los trazos: la barra negra
         # ya tapa lo que haya debajo, y en una pagina con decenas de miles de
         # trazos recortarlos duplica el coste.
@@ -323,6 +330,9 @@ def _redact_pdf_digital(
 ) -> ProcessingReport:
     inspection = inspect_pdf_for_phase1(input_path)
     segmenter = DigitalPageSegmenter()
+    procesar_imagen = procesador_de_imagenes(analyzer, mode)
+    # Por pagina, donde se aparto un contacto institucional (ver el barrido).
+    institucionales: dict[int, list[fitz.Rect]] = {}
 
     doc = fitz.open(input_path)
     # Lo que se ve de las anotaciones y los campos pasa a la pagina antes del
@@ -417,6 +427,7 @@ def _redact_pdf_digital(
                     analyzer=analyzer,
                     mode=mode,
                     collect_entities=collect_entities,
+                    institucionales=institucionales.setdefault(page_index, []),
                 )
 
                 all_entities.extend(page_entities)
@@ -426,14 +437,28 @@ def _redact_pdf_digital(
                 for rect in page_rects:
                     page.add_redact_annot(rect, fill=(0, 0, 0))
 
+                # Tablas: la celda bajo una cabecera de persona es un nombre,
+                # este o no en el padron, como en un Word (ver pdf/tablas.py).
+                if "PERSON" not in analyzer.disabled_types:
+                    for entidad, rects in celdas_de_persona_en_pagina(page):
+                        for rect in rects:
+                            page.add_redact_annot(rect, fill=(0, 0, 0))
+                        redacted_count += len(rects)
+                        all_entities.append(entidad)
+
                 # Imagenes pegadas: se leen recortadas y se tachan aqui, en la
                 # pagina digital (ver imagenes_pegadas.py).  La pagina que va
                 # entera al OCR (un escaneo) la lee el camino escaneado.
                 if not pagina_necesita_ocr(page):
-                    for imagen in revisar_imagenes(page, analyzer, mode):
+                    for imagen in revisar_imagenes(page, analyzer, mode, procesar=procesar_imagen):
                         for rect in imagen.rects:
                             page.add_redact_annot(rect, fill=(0, 0, 0))
                         redacted_count += len(imagen.rects)
+                        if imagen.reemplazo is not None:
+                            # Como en un Word: la imagen ya tachada sustituye a la
+                            # original, en el mismo sitio.
+                            page.replace_image(imagen.xref, stream=imagen.reemplazo)
+                            redacted_count += 1
                         all_entities.extend(imagen.entidades)
                         if imagen.copia:
                             copias_pegadas.append(page_index)
@@ -441,7 +466,8 @@ def _redact_pdf_digital(
                 _apply_redactions_safe(page)
 
             redacted_count += tachar_todas_las_apariciones(
-                doc, all_entities, analyzer, excluir=set(plan_pages_done + plan_pages_skipped))
+                doc, all_entities, analyzer, excluir=set(plan_pages_done + plan_pages_skipped),
+                institucionales=institucionales)
 
         except cancellation.JobStopped:
             # PARAR: se entrega lo ya procesado.  Las páginas completas son las
@@ -611,6 +637,7 @@ def _collect_redaction_rects(
     analyzer: PiiAnalyzer,
     mode: str,
     collect_entities: bool = False,
+    institucionales: list[fitz.Rect] | None = None,
 ) -> tuple[list[fitz.Rect], list[PiiEntity], int]:
     """Return (rects_to_redact, pii_entities_found, layout_rect_count).
 
@@ -737,6 +764,8 @@ def _collect_redaction_rects(
         plan.add_candidate(entity, rects)
     plan.resolve_candidates(page_text.text, zoned_page, contexto=form_entities,
                             person_spans=evidence)
+    if institucionales is not None:
+        institucionales.extend(plan.rects_institucionales)
 
     return plan.rects, plan.entities, plan.untyped_structural
 

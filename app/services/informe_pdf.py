@@ -43,6 +43,13 @@ _TACHADA_ENTERA = {
     "tax_form": "es una autoliquidación de impuestos",
 }
 
+def imagen_de_word(parte: str, n: int) -> str:
+    """"La imagen de la cabecera", "La imagen 2 del cuerpo"."""
+    donde = {"header": "de la cabecera", "footer": "del pie de página", "notes": "de las notas"}.get(
+        parte, "del cuerpo")
+    return f"La imagen {donde}" if n <= 1 and parte != "body" else f"La imagen {max(n, 1)} {donde}"
+
+
 _METADATOS = {
     "document_info": "Datos del documento (autor, programa, título, fechas)",
     "xmp": "Metadatos XMP",
@@ -289,6 +296,14 @@ def _html(r: ProcessingReport, fecha: datetime) -> str:
         partes.append("".join(
             f"<p>&#8226; Página {n}: {_e(_TACHADA_ENTERA.get(why, 'se tachó entera por seguridad'))}.</p>"
             for n, why in sorted(enteras.items())))
+
+    # 4 bis. Imagenes de un Word tapadas enteras (un Word no tiene paginas).
+    if r.images_redacted_in_full:
+        partes.append("<h2>Imágenes tapadas enteras</h2>")
+        partes.append("".join(
+            f"<p>&#8226; {_e(imagen_de_word(i.part, i.index))}: "
+            f"{_e(_TACHADA_ENTERA.get(i.reason, 'se tapó entera por seguridad'))}.</p>"
+            for i in r.images_redacted_in_full))
 
     # 5. Metadatos.
     partes.append("<h2>Metadatos y contenido oculto eliminados</h2>")

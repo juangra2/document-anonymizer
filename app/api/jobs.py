@@ -111,6 +111,7 @@ def _to_response(job: Job) -> JobResponse:
             document_type=job.report.document_type,
             pages_redacted_in_full=job.report.pages_redacted_in_full,
             pages_redacted_by_content=job.report.pages_redacted_by_content,
+            images_redacted_in_full=job.report.images_redacted_in_full,
         )
 
     error = None
@@ -130,6 +131,7 @@ def _to_response(job: Job) -> JobResponse:
             pages_done=job.pages_done,
             pages_total=job.pages_total,
             percent=_percent(job.pages_done, job.pages_total),
+            unit=job.progress_unit,
         ),
         notices=[
             JobNotice(page=n.page, kind=n.kind, reason=n.reason)

@@ -122,6 +122,15 @@ class PageRedactedByContent(BaseModel):
                                     "identidad) o `tax_form` (autoliquidación).")
 
 
+class ImageRedactedInFull(BaseModel):
+    """Imagen de un Word tapada entera: por lo que es (copia de DNI) o porque no
+    se pudo leer.  Un Word no tiene paginas: se dice que imagen es."""
+
+    part: str = Field(description="`header`, `footer`, `body` o `notes`: donde esta la imagen.")
+    index: int = Field(description="Que imagen de esa parte es, en orden: la primera es la 1.")
+    reason: str = Field(description="`dni_scan`, `tax_form`, `ocr_unreadable` u `ocr_timeout`.")
+
+
 class InputFileInfo(BaseModel):
     # El nombre del fichero original no figura aquí a propósito: el informe se
     # conserva horas y ese nombre suele llevar el del interesado.
@@ -257,6 +266,10 @@ class ProcessingReport(BaseModel):
                     "text_copies, previous_versions, hidden_text).  Solo recuentos.",
     )
 
+    images_redacted_in_full: list[ImageRedactedInFull] = Field(
+        default_factory=list,
+        description="Word: imagenes tapadas enteras, con donde estan y el motivo.",
+    )
     pages_redacted_by_content: list[PageRedactedByContent] = Field(
         default_factory=list,
         description="Páginas tachadas enteras por su contenido (copia de DNI, "

@@ -106,6 +106,8 @@ class Job:
 
     pages_done: int = 0
     pages_total: int = 0
+    # pages (un PDF) o parts (un Word, que no tiene paginas): ver progress.py.
+    progress_unit: str = "pages"
 
     page_notices: list[notices.PageNotice] = field(default_factory=list)
     notices_total: int = 0
@@ -467,7 +469,7 @@ class JobStore:
             job.started_at = _now()
 
         def on_progress(done: int, total: int) -> None:
-            self.report_progress(job.id, done, total)
+            self.report_progress(job.id, done, total, progress.unidad())
 
         def on_notice(notice: notices.PageNotice) -> None:
             self.report_notice(job.id, notice)
@@ -549,13 +551,14 @@ class JobStore:
             if len(job.page_notices) < MAX_NOTICES:
                 job.page_notices.append(notice)
 
-    def report_progress(self, job_id: str, done: int, total: int) -> None:
+    def report_progress(self, job_id: str, done: int, total: int, unidad: str = "pages") -> None:
         with self._lock:
             job = self._jobs.get(job_id)
             if job is None:
                 return
             job.pages_done = done
             job.pages_total = total
+            job.progress_unit = unidad
 
     # -- caducidad ------------------------------------------------------
 

@@ -128,8 +128,10 @@ export const TEXTOS = {
     resumenProcesando: (n) => `${n} ${n === 1 ? "procesándose" : "procesándose"}`,
     resumenEnCola: (n) => `${n} en cola`,
     resumenConProblemas: (n) => `${n} con ${n === 1 ? "problema" : "problemas"}`,
-    enCurso: (indice, total, pagina, paginas) =>
-      `Procesando documento ${indice} de ${total} · página ${pagina} de ${paginas}`,
+    enCurso: (indice, total, pagina, paginas, unidad) =>
+      unidad === "parts"
+        ? `Procesando documento ${indice} de ${total} · parte ${pagina} de ${paginas} (imágenes y texto)`
+        : `Procesando documento ${indice} de ${total} · página ${pagina} de ${paginas}`,
     enCursoSinPaginas: (indice, total) =>
       `Procesando documento ${indice} de ${total} · abriendo el documento…`,
     colaCargada:
@@ -147,9 +149,12 @@ export const TEXTOS = {
       minutos % 60 === 0
         ? `${minutos / 60} ${minutos === 60 ? "hora" : "horas"}`
         : `${minutos} minutos`,
-    paginaLenta: (pagina) =>
-      `La página ${pagina} está tardando más de lo normal. Es habitual en ` +
-      `escaneados y planos; el sistema sigue trabajando.`,
+    paginaLenta: (pagina, unidad) =>
+      unidad === "parts"
+        ? `La parte ${pagina} del documento está tardando más de lo normal. Suele ser una ` +
+          `imagen que se está leyendo; el sistema sigue trabajando.`
+        : `La página ${pagina} está tardando más de lo normal. Es habitual en ` +
+          `escaneados y planos; el sistema sigue trabajando.`,
   },
 
   documento: {
@@ -157,8 +162,13 @@ export const TEXTOS = {
     esperandoSubida: "Esperando para subir",
     enCola: (delante) =>
       delante === 0 ? "En cola · es el siguiente" : `En cola · ${delante} por delante`,
-    procesando: (pagina, paginas) =>
-      paginas ? `Procesando · página ${pagina} de ${paginas}` : "Procesando · abriendo el documento…",
+    // Un Word no tiene paginas: avanza por partes (cada imagen, cada bloque de texto).
+    procesando: (pagina, paginas, unidad) =>
+      !paginas
+        ? "Procesando · abriendo el documento…"
+        : unidad === "parts"
+          ? `Procesando · parte ${pagina} de ${paginas} (imágenes y texto)`
+          : `Procesando · página ${pagina} de ${paginas}`,
     parando: "Parando… termina la página en curso y entrega lo procesado",
     terminado: (datos, paginas) =>
       `Terminado · ${datos} ${datos === 1 ? "dato ocultado" : "datos ocultados"} ` +
@@ -178,6 +188,13 @@ export const TEXTOS = {
     // Por que se ha tapado entera una pagina (o la imagen), en lenguaje llano.
     tachadaImagen: (motivo) => `La imagen se ha tapado entera porque ${motivo}.`,
     tachadaPagina: (n, motivo) => `Página ${n} tapada entera porque ${motivo}.`,
+    // Un Word no tiene paginas: se dice que imagen ("la de la cabecera", "la 2 del cuerpo").
+    tachadaImagenDeWord: (parte, n, motivo) => {
+      const donde = { header: "de la cabecera", footer: "del pie de página", notes: "de las notas" }[parte]
+        || "del cuerpo";
+      const cual = parte !== "body" && n <= 1 ? `La imagen ${donde}` : `La imagen ${Math.max(n, 1)} ${donde}`;
+      return `${cual} se ha tapado entera porque ${motivo}.`;
+    },
     motivosTachada: {
       dni_scan: "es una copia de un documento de identidad",
       tax_form: "es una autoliquidación de impuestos",

@@ -742,7 +742,7 @@ function pintarEnCurso(documentos) {
   const indice = documentos.indexOf(actual) + 1;
   const avance = actual.trabajo?.progress || {};
   $("enCursoTexto").textContent = avance.pages_total
-    ? T.paso3.enCurso(indice, documentos.length, avance.pages_done, avance.pages_total)
+    ? T.paso3.enCurso(indice, documentos.length, avance.pages_done, avance.pages_total, avance.unit)
     : T.paso3.enCursoSinPaginas(indice, documentos.length);
   $("enCursoPorcentaje").textContent = `${avance.percent ?? 0} %`;
   $("barra").style.width = `${avance.percent ?? 0}%`;
@@ -810,6 +810,7 @@ function filaDocumento(documento) {
       : T.documento.procesando(
           documento.trabajo?.progress?.pages_done,
           documento.trabajo?.progress?.pages_total,
+          documento.trabajo?.progress?.unit,
         );
   } else if (documento.estado === "completed") {
     if (parcial) {
@@ -858,6 +859,15 @@ function filaDocumento(documento) {
         : T.documento.tachadaPagina(pagina.page, motivo);
     meta.appendChild(nota);
   }
+  for (const imagen of resultado?.images_redacted_in_full || []) {
+    const motivo = T.documento.motivosTachada[imagen.reason];
+    if (!motivo) continue;
+    const nota = document.createElement("span");
+    nota.className = "note";
+    nota.dataset.motivo = imagen.reason;
+    nota.textContent = T.documento.tachadaImagenDeWord(imagen.part, imagen.index, motivo);
+    meta.appendChild(nota);
+  }
   const tachadas = enteras.length ? 0 : documento.trabajo?.notices_total || 0;
   if (tachadas) {
     const nota = document.createElement("span");
@@ -868,7 +878,8 @@ function filaDocumento(documento) {
   if (documento.paginaLenta && documento.estado === "running") {
     const nota = document.createElement("span");
     nota.className = "note";
-    nota.textContent = T.paso3.paginaLenta(documento.trabajo?.progress?.pages_done);
+    nota.textContent = T.paso3.paginaLenta(documento.trabajo?.progress?.pages_done,
+      documento.trabajo?.progress?.unit);
     meta.appendChild(nota);
   }
   for (const aviso of resultado?.coded_warnings || []) {

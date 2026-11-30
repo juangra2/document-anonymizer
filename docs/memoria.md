@@ -91,6 +91,12 @@ combina varias. Lo que una no ve, lo ve otra.
   «Nombre:», «Domicilio:» o «Teléfono:» es un nombre, una dirección o un teléfono. Funciona también
   en valenciano («Nom i cognoms:», «Domicili:»), con las etiquetas bilingües de los impresos de la
   Generalitat («COGNOMS / APELLIDOS») y con el valor en la línea de debajo.
+- **Tablas.** En una tabla, la cabecera de la columna dice qué hay debajo: bajo «Beneficiario/a» o
+  «Nombre y apellidos» van nombres, estén o no en el padrón («Oluwaseun Adeyemi»). En un PDF, donde
+  una tabla son palabras colocadas en filas, las columnas se rehacen por la posición de las palabras.
+- **Domicilios en una frase.** «Reside en C/ dels Tarongers, 3, bajo» o «amb domicili al carrer de
+  la Séquia, 21»: el verbo de residencia dice que lo que sigue es un domicilio, aunque no lleve
+  código postal.
 - **Un modelo de lenguaje** que reconoce nombres de persona, de empresas y de lugares por el
   contexto de la frase («…comparece Pedro Albert Gil, vecino de…»), aunque no lleven etiqueta.
 - **El padrón del INE.** Las listas oficiales de nombres, apellidos y municipios sirven para
@@ -109,7 +115,9 @@ combina varias. Lo que una no ve, lo ve otra.
   líneas.
 
 Una vez detectado un dato, se tacha **en todas sus apariciones** del documento, también donde por
-sí solo no se habría reconocido (el nombre del interesado repetido sin etiqueta en un párrafo).
+sí solo no se habría reconocido (el nombre del interesado repetido sin etiqueta en un párrafo),
+salvo en el contacto del ayuntamiento: el pie con su código postal se queda aunque un vecino viva
+en el mismo municipio.
 
 Detalle de cada vía: [referencia técnica](referencia_tecnica.md#detección).
 
@@ -165,7 +173,10 @@ Los **documentos de Word** (.docx) salen como Word, sin barras: cada dato se sus
 («[DNI]», «[NOMBRE]») y el resto del documento conserva su texto y su formato. Se revisa todo lo que
 un Word guarda: cabeceras, pies, tablas, cuadros de texto y notas; se aceptan los cambios con
 control de cambios y se quitan comentarios, propiedades, texto oculto y objetos incrustados; las
-fotos que lleve dentro pasan por el mismo tratamiento que las imágenes. Los .doc antiguos se
+fotos que lleve dentro pasan por el mismo tratamiento que las imágenes, salvo las muy pequeñas (un
+logo o el emblema de la cabecera), que se dejan como en un PDF. Si una imagen se tapa entera, el
+aviso dice cuál («la imagen de la cabecera», «la imagen 2 del cuerpo»): un Word no tiene páginas.
+Mientras se procesa, la pantalla enseña «parte 3 de 12 (imágenes y texto)». Los .doc antiguos se
 rechazan con un mensaje que explica cómo guardarlos en el formato nuevo.
 
 Los **textos** (.txt) y los **Markdown** (.md) salen en su mismo formato y en la misma codificación
@@ -232,14 +243,15 @@ Por eso el anonimizador **elimina** el dato:
 
 - **Copias de DNI**: se tapan enteras, las dos caras. El reverso se reconoce por su zona de lectura
   mecánica (las líneas con «IDESP» y rellenos «<», que llevan el número y el nombre), aunque esté
-  girado. En una copia escaneada se intenta tapar solo la tarjeta, si el resto de la página se puede
+  girado o el OCR la lea con algún signo de más. En una copia escaneada se intenta tapar solo la tarjeta, si el resto de la página se puede
   conservar; una foto o una imagen suelta de la tarjeta se tapa entera.
 - **Autoliquidaciones** (impresos de tasas e impuestos): se tapan enteras; llevan datos personales
   y fiscales por toda la página.
 - **Planos de obra**: solo se analiza el cajetín (el recuadro con el promotor, el arquitecto y la
   fecha); el dibujo se deja intacto.
 - **Imágenes pegadas** en una página con texto: se leen por separado; si son la copia de un
-  documento de identidad se tapan enteras, si no, solo los datos que tengan.
+  documento de identidad se tapan enteras; si llevan otro texto (un escrito escaneado), pasan por el
+  mismo tratamiento que esa imagen dentro de un Word, y se tapan solo sus datos.
 - **Códigos QR y de barras**: se leen y se tapan (un QR suele llevar dentro datos del documento).
 
 Detalle: [referencia técnica](referencia_tecnica.md#tratamientos-especiales).

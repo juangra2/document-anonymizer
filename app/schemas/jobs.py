@@ -10,7 +10,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from app.schemas.report import CodedWarning, PageRedactedByContent, PageRedactedInFull
+from app.schemas.report import CodedWarning, ImageRedactedInFull, PageRedactedByContent, PageRedactedInFull
 
 
 class JobProgress(BaseModel):
@@ -22,6 +22,11 @@ class JobProgress(BaseModel):
         description="Páginas del documento. Vale 0 hasta que se abre el fichero.",
     )
     percent: int = Field(default=0, ge=0, le=100, description="Avance en tanto por ciento.")
+    unit: Literal["pages", "parts"] = Field(
+        default="pages",
+        description="pages: paginas de un PDF.  parts: un Word, que no tiene paginas, avanza por "
+                    "partes (cada imagen que se lee, cada bloque de texto, la comprobacion final).",
+    )
 
 
 class JobNotice(BaseModel):
@@ -87,6 +92,8 @@ class JobResultSummary(BaseModel):
     pages_redacted_by_content: list[PageRedactedByContent] = Field(
         default_factory=list, description="Paginas tapadas enteras por su contenido (copia de "
                                           "DNI, autoliquidacion).")
+    images_redacted_in_full: list[ImageRedactedInFull] = Field(
+        default_factory=list, description="Word: imagenes tapadas enteras, donde estan y por que.")
     treatment: Literal["anonymize", "metadata_only", "pseudonymize"] = Field(
         default="anonymize",
         description="metadata_only: solo se quitaron metadatos; el contenido no "

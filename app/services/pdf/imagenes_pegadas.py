@@ -7,10 +7,17 @@ la pagina entera con el oficio que la acompana.
 Por eso cada imagen que cubre al menos `ocr_imagen_minima` se lee sola, con sus
 propios pixeles (sin el texto digital que pueda ir encima) y probando los giros
 como el camino escaneado.  Si su texto es el de una copia de identidad, se tapa
-la imagen entera; si no, solo los datos que se leen en ella.  Despues se vuelve
-a leer el recorte ya tachado: si todavia se lee un dato fiable, la imagen
-entera, salvo que parezca una firma (la rubrica se conserva).  Todo se tacha en
-la propia pagina digital: el texto de la pagina sigue siendo seleccionable.
+la imagen entera.  Si lleva otro texto, pasa por el MISMO camino que una imagen
+dentro de un Word (`procesador_de_imagenes`: MinerU, barras ajustadas palabra a
+palabra y a la tinta, red de seguridad) y sus pixeles se sustituyen en la
+pagina por los ya tachados: antes se tachaba con la lectura por lineas de
+EasyOCR y barras estimadas por la anchura de los caracteres, y asomaban trozos
+de los datos.  Una imagen sin texto no se toca.  El texto de la pagina sigue
+siendo seleccionable.
+
+Sin `procesar` (las pruebas que fijan la lectura), lo de antes: solo los datos
+que se leen, y una segunda lectura del recorte tachado que lo tapa entero si aun
+se lee un dato fiable, salvo que parezca una firma.
 """
 from __future__ import annotations
 
@@ -29,9 +36,16 @@ from app.services.pii.models import PiiEntity
 Lector = Callable[[Image.Image], OcrPage]
 
 
+# Camino de las imagenes: imagen PIL -> (PNG ya tachado, datos que llevaba, si
+# era una copia de identidad).
+Procesador = Callable[[Image.Image], "tuple[bytes, list[PiiEntity], bool]"]
+
+
 @dataclass
 class ImagenRevisada:
     bbox: fitz.Rect                         # en la pagina
+    xref: int = 0
+    reemplazo: bytes | None = None          # la imagen ya tachada (PNG), para sustituirla
     copia: bool = False                     # copia de identidad: se tapa entera
     entera: bool = False                    # se tapa entera (copia o red)
     rects: list[fitz.Rect] = field(default_factory=list)   # en la pagina
@@ -53,6 +67,29 @@ def lector_por_defecto() -> Lector:
             return motor.analyze_image(image_path=ruta, page_index=0)
 
     return leer
+
+
+def procesador_de_imagenes(analyzer, mode: str = "strict") -> Procesador:
+    """La imagen por el camino de las imagenes sueltas, el mismo que sigue una
+    imagen dentro de un Word (image/imagen.anonimizar_imagen + camino escaneado)."""
+    from app.services.image.imagen import anonimizar_imagen
+    from app.services.pdf.full_redaction import DNI_SCAN
+    from app.services.pdf.scanned_redactor import redact_pdf_scanned
+    from app.services.storage.temp_storage import scratch_dir
+
+    def procesar(imagen: Image.Image) -> tuple[bytes, list[PiiEntity], bool]:
+        with scratch_dir(prefix="imagen_pegada_") as tmp:
+            entrada, salida = Path(tmp) / "pegada.png", Path(tmp) / "tapada.png"
+            imagen.save(entrada)
+            informe = anonimizar_imagen(entrada, salida, "png", lambda pe, ps: redact_pdf_scanned(
+                pe, ps, "imagen_pegada", analyzer, mode, collect_entities=True))
+            tapada = salida.read_bytes()
+        datos = [PiiEntity(d.type, 0, 0, d.score, source="imagen_pegada", text=d.text)
+                 for d in informe.detected_entities]
+        copia = any(p.reason == DNI_SCAN for p in informe.pages_redacted_by_content)
+        return tapada, datos, copia
+
+    return procesar
 
 
 def imagenes_de_la_pagina(page: fitz.Page) -> list[dict]:
@@ -124,7 +161,8 @@ def _datos(ocr: OcrPage, analyzer, mode: str) -> list[tuple[PiiEntity, list[fitz
 
 
 def revisar_imagenes(page: fitz.Page, analyzer, mode: str = "strict",
-                     leer: Lector | None = None) -> list[ImagenRevisada]:
+                     leer: Lector | None = None,
+                     procesar: Procesador | None = None) -> list[ImagenRevisada]:
     """Lee cada imagen pegada de la pagina y decide que tachar en ella."""
     from app.services.ocr.orientation import resolve_orientation
     from app.services.pdf.full_redaction import DNI_SCAN, classify_page
@@ -141,6 +179,7 @@ def revisar_imagenes(page: fitz.Page, analyzer, mode: str = "strict",
             original = _pixeles(page.parent, info["xref"])
         except Exception:
             continue
+        completa = original
         # Tope de pixeles, como en el camino escaneado.
         escala = 1.0
         tope = settings.ocr_max_megapixels * 1e6
@@ -153,7 +192,7 @@ def revisar_imagenes(page: fitz.Page, analyzer, mode: str = "strict",
         orient = resolve_orientation(original, leer)
         leida = original.rotate(orient.angle, expand=True) if orient.angle else original
         ocr = orient.ocr_page
-        r = ImagenRevisada(bbox=bbox, giro=orient.angle)
+        r = ImagenRevisada(bbox=bbox, xref=info["xref"], giro=orient.angle)
 
         def a_pagina(rect_leido: fitz.Rect) -> fitz.Rect:
             return _a_pagina(_deshacer_giro(rect_leido, orient.angle, ancho, alto),
@@ -168,6 +207,14 @@ def revisar_imagenes(page: fitz.Page, analyzer, mode: str = "strict",
             leidos = [e for e, _ in _datos(ocr, analyzer, mode)]
             r.entidades = leidos or [PiiEntity("ES_DNI", 0, 0, 0.99, source="imagen_pegada_copia")]
             revisadas.append(r)
+            continue
+
+        if procesar is not None:
+            # Con texto, como dentro de un Word; sin texto, no se toca.
+            if ocr.tokens:
+                r.reemplazo, r.entidades, r.copia = procesar(completa)
+                r.entera = r.copia
+                revisadas.append(r)
             continue
 
         datos = _datos(ocr, analyzer, mode)

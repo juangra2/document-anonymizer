@@ -46,6 +46,10 @@ class RedactionPlan:
     # entidad con posiciones en el texto de la PAGINA).
     _candidatos: list[tuple[PiiEntity, list[fitz.Rect], PiiEntity]] = field(default_factory=list)
     institucionales_suprimidas: int = 0
+    # Donde estaba lo que se aparto por institucional: el barrido de todas las
+    # apariciones no tacha ahi (el pie del ayuntamiento lleva el mismo codigo
+    # postal y municipio que el domicilio de un vecino).
+    rects_institucionales: list[fitz.Rect] = field(default_factory=list)
 
     def admits(self, entity_type: str | None, *, always: bool = False) -> bool:
         """Si un tachado de *entity_type* entra en el plan."""
@@ -135,6 +139,7 @@ class RedactionPlan:
         for i, (entity, rects, _) in enumerate(self._candidatos):
             if len(contexto) + i in suprimidas:
                 n += 1
+                self.rects_institucionales.extend(rects)
                 continue
             self.add_entity(entity, rects)
         self._candidatos.clear()

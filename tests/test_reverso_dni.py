@@ -29,6 +29,54 @@ def test_una_mrz_completa_basta_sola():
     assert classify_page(MRZ_LEIDA) == DNI_SCAN
 
 
+# Lo que lee EasyOCR de un reverso pegado en una pagina de PDF: cada linea de la
+# MRZ en un trozo, y en dos de ellas un signo colado (una coma, unas comillas
+# angulares) que partia la linea en tramos de menos de 25 caracteres.  Con una
+# sola linea "limpia" no habia MRZ, y la imagen salia con una barra suelta.
+MRZ_EASYOCR = ("DOMICILIO\nC. DE LA PRUEBA 12 PISO 3\nVALENCIA\n46001A1D1\n"
+               "1DE5PBAA0001234123456,8Z<<<<<<\n9001014F3001014E5P<<<<<«<<<<4\n"
+               "PRUEBA<INVENTADA<<ANA<<<<<<<<<")
+
+
+def test_una_mrz_con_signos_colados_por_el_ocr_sigue_siendo_una_mrz():
+    assert classify_page(MRZ_EASYOCR) == DNI_SCAN
+
+
+def test_lineas_con_pocos_rellenos_o_muchos_signos_no_son_una_mrz():
+    texto = ("Ver apartados <a> y <b> del anexo, punto 3.\n"
+             "REF: AB-12<<3 / CD-45<<6 / EF-78<<9 (copia)\nFirma: <<<<<<<<")
+    assert classify_page(texto) is None
+
+
+def test_el_reverso_pegado_en_una_pagina_de_pdf_se_tapa_entero():
+    """El camino de las imagenes pegadas de un PDF (revisar_imagenes) con la
+    lectura de EasyOCR de arriba: la imagen se tapa entera, no con barras."""
+    import fitz
+
+    from app.services.ocr.models import OcrPage, OcrToken
+    from app.services.pdf.imagenes_pegadas import revisar_imagenes
+    from app.services.pii.analyzer import PiiAnalyzer
+
+    buf = io.BytesIO()
+    Image.fromarray(dni_reverso().paginas[0]).resize((546, 345)).save(buf, format="JPEG")
+    doc = fitz.open()
+    page = doc.new_page()
+    page.insert_text((72, 80), "ANEXO. Copia del documento de identidad aportada.", fontsize=10)
+    bbox = fitz.Rect(72, 100, 304, 263)
+    page.insert_image(bbox, stream=buf.getvalue())
+
+    def leer(imagen):
+        lineas = MRZ_EASYOCR.split("\n")
+        alto = imagen.height / len(lineas)
+        return OcrPage(0, imagen.width, imagen.height,
+                       [OcrToken(t, 0.9, fitz.Rect(10, i * alto, imagen.width - 10, (i + 1) * alto))
+                        for i, t in enumerate(lineas)])
+
+    revisada, = revisar_imagenes(page, PiiAnalyzer(), leer=leer)
+    assert revisada.copia and revisada.entera
+    assert revisada.rects == [fitz.Rect(page.get_image_info()[0]["bbox"])]
+
+
 def test_una_linea_de_rellenos_no_es_una_mrz():
     assert classify_page("Firma del solicitante <<<<<<<<<<\nFecha: 03/11/2026") is None
 
