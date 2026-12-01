@@ -10,7 +10,8 @@ import fitz
 from PIL import Image, ImageDraw
 
 from app.services.ocr.models import OcrPage, OcrToken
-from app.services.pdf.imagenes_pegadas import _deshacer_giro, revisar_imagenes
+from app.services.pdf.imagenes_pegadas import revisar_imagenes
+from app.services.pii.models import PiiEntity
 from app.services.pii.analyzer import PiiAnalyzer
 
 analyzer = PiiAnalyzer()
@@ -78,33 +79,26 @@ def test_una_copia_girada_se_endereza_y_se_tapa_entera():
     assert r[0].copia and r[0].rects == [_caja(p)]
 
 
-def test_una_imagen_que_no_es_copia_solo_tacha_sus_datos_en_su_sitio():
+def test_una_imagen_que_no_es_copia_va_por_el_camino_de_las_imagenes():
+    """Una captura con datos no se tapa entera: pasa por el camino de las imagenes
+    (el de un Word) y sus pixeles se sustituyen por los ya tachados."""
     rect = fitz.Rect(100, 300, 500, 400)
     _, p = _pagina(rect)
-    r = revisar_imagenes(p, analyzer, leer=_lector(_CAPTURA))
+    vistas = []
+
+    def procesar(imagen):
+        vistas.append(imagen.size)
+        return b"png tachado", [PiiEntity("PERSON", 0, 0, 0.9, text="Vicent Peris Llopis")], False
+
+    r = revisar_imagenes(p, analyzer, leer=_lector(_CAPTURA), procesar=procesar)
     assert len(r) == 1 and not r[0].copia and not r[0].entera
-    tipos = {e.entity_type for e in r[0].entidades}
-    assert {"PERSON", "PHONE_NUMBER"} <= tipos
-    assert r[0].rects and all(rect.contains(x) or rect.intersects(x) for x in r[0].rects)
-    # La barra cubre una parte de la imagen, no la imagen entera.
-    assert all(x.get_area() < 0.5 * rect.get_area() for x in r[0].rects)
+    assert vistas == [(600, 380)] and r[0].reemplazo == b"png tachado" and r[0].rects == []
+    assert [e.text for e in r[0].entidades] == ["Vicent Peris Llopis"]
 
 
 def test_un_logo_no_se_lee():
     _, p = _pagina(fitz.Rect(60, 30, 100, 55))    # 0,2 % de la pagina
     assert revisar_imagenes(p, analyzer, leer=_lector(_COPIA)) == []
-
-
-def test_deshacer_el_giro_devuelve_las_coordenadas_originales():
-    ancho, alto = 600, 380
-    original = fitz.Rect(50, 30, 200, 90)
-    img = Image.new("L", (ancho, alto), 255)
-    ImageDraw.Draw(img).rectangle([original.x0, original.y0, original.x1 - 1, original.y1 - 1], fill=0)
-    for giro in (90, 180, 270):
-        girada = img.rotate(giro, expand=True)
-        caja = fitz.Rect(Image.eval(girada, lambda v: 255 - v).getbbox())
-        vuelta = _deshacer_giro(caja, giro, ancho, alto)
-        assert all(abs(a - b) <= 1.5 for a, b in zip(vuelta, original)), (giro, vuelta)
 
 
 def test_una_copia_tapada_entera_informa_de_los_datos_que_lleva():

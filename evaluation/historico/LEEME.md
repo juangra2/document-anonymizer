@@ -1,37 +1,20 @@
-# Linea base del 28-09-2026, ANTES del arreglo unificado
+# Evolucion de las metricas de los PDF
 
-| corpus | documentos | F1 | precision | recall |
-|---|---|---|---|---|
-| digital | 400 | 0.9240 | 0.9196 | 0.9286 |
-| escaneado | 32 | 0.7489 | 0.7871 | 0.7143 |
-| hibrido | 26 | 0.7425 | 0.9544 | 0.6076 |
-| **media** | | **0.8051** | | |
+`transicion_contabilidad.json` lleva cada medicion, desde la linea base del
+28-09-2026 hasta la referencia vigente (`evaluation/reference/`): F1 por valor y
+por aparicion, precision, recall, sobre-redaccion y lectura de barras de cada
+corpus.  Es lo que lee el informe final (`evaluation/informe_final.py`) para su
+tabla de evolucion.  Los resultados completos de cada medicion no se guardan: los
+de la referencia vigente estan en `evaluation/reference/`, y una medicion vieja
+se puede repetir con el codigo de su commit.
 
-Camino: digital 400/400 correcto, escaneado 32/32 correcto, hibrido **26/26
-desviados al camino digital** — el defecto que el arreglo tiene que eliminar.
+La linea base (28-09-2026, antes del arreglo unificado) se midio con 400 digitales,
+32 escaneados y 26 hibridos; los 26 hibridos iban desviados al camino digital, que
+es el defecto que el arreglo elimino.
 
-## Como comparar despues del arreglo
+## Como se cuenta
 
-Contra **estos mismos documentos**, no contra el corpus completo. `subconjunto.json`
-lleva el sha256 de cada PDF: si un fichero cambia, la comparacion deja de ser valida.
-
-    python -m evaluation.run --input-pdfs ../corpus-generator/output/scanned_mitad_pdfs/ ...
-    python -m evaluation.run --input-pdfs ../corpus-generator/output/hybrid_mitad_pdfs/ ...
-    python -m evaluation.agregado
-
-La otra mitad de cada corpus queda sin evaluar a proposito: los 17-18 puntos de
-diferencia ya deciden, y habria que repetirla despues del arreglo igualmente.
-
-## Lo que estas cifras NO miden
-
-El evaluador compara listas de entidades; no abre el PDF de salida. Una barra
-negra pintada al lado del dato cuenta como acierto. El desplazamiento de barras
-del camino hibrido se documento a mano con unos documentos mixtos fabricados (ya retirados:
-los cubren el corpus hibrido y los casos dificiles), no en estas cifras.
-
-## Contabilidad nueva (06-10-2026): por valor y con paginas en negro
-
-El evaluador cuenta ahora cada valor UNA vez por documento ("¿se detecto este
+Desde el 06-10-2026, por valor y con paginas en negro.  El evaluador cuenta ahora cada valor UNA vez por documento ("¿se detecto este
 valor?"), no aparicion por aparicion; si cada aparicion queda tapada lo mide la
 lectura de barras.  Y un valor que solo aparece en paginas que salen enteras en
 negro (>= 90 % de pixeles oscuros en la salida) cuenta como detectado.  Ademas
@@ -48,8 +31,7 @@ positivo: es el mismo dato con el limite mal.  Si es mas larga que el dato, la
 barra se come lo de al lado: eso se cuenta como SOBRE-REDACCION y se publica al
 lado del F1, porque es justo la queja del ayuntamiento.
 
-Durante la transicion se guardan los dos numeros (`transicion_contabilidad.json`,
-con `scripts/recontar_resultados.py`):
+La tabla guarda los dos numeros:
 
 | | F1 por aparicion | F1 por valor | sobre-redaccion |
 |---|---|---|---|
@@ -97,8 +79,8 @@ por valor no cambia.  c8 no se recuenta: ya se midio con el evaluador actual.
 
 Como leerlo: la mejora del pipeline es la diferencia entre filas de la misma
 columna; la de la contabilidad, la diferencia entre columnas de la misma fila.
-La linea base se reconstruye desde los FN/FP que guardo, sin la lista de
-detecciones: pierde las variantes, asi que su sobre-redaccion es una cota
+La linea base se reconstruyo desde los FN/FP que guardo, sin la lista de
+detecciones: perdia las variantes, asi que su sobre-redaccion es una cota
 inferior.  c1 es la primera medida exacta.  Una version anterior de esta tabla
 daba para c1 una precision por valor inflada: la reconstruccion ponia el texto
 exacto de la etiqueta y borraba las variantes, que entonces contaban como

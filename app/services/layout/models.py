@@ -97,17 +97,8 @@ class ZonedPage:
     height: float
     zones: list[PageZone] = field(default_factory=list)
 
-    def zones_of_type(self, zone_type: ZoneType) -> list[PageZone]:
-        return [z for z in self.zones if z.zone_type == zone_type]
 
-    @property
-    def auto_redact_zones(self) -> list[PageZone]:
-        return [z for z in self.zones if z.is_auto_redact]
 
-    @property
-    def full_text(self) -> str:
-        """Concatenated text from all zones, separated by newlines."""
-        return "\n".join(z.text for z in self.zones if z.text.strip())
 
     @property
     def avg_confidence(self) -> float | None:
@@ -117,11 +108,3 @@ class ZonedPage:
             return None
         return sum(scores) / len(scores)
 
-
-@dataclass
-class ZonedDocument:
-    """All zoned pages for a single document, plus provenance metadata."""
-
-    pages: list[ZonedPage] = field(default_factory=list)
-    document_type: str = "unknown"
-    ocr_engine: str | None = None  # populated when OCR was used

@@ -113,7 +113,6 @@ _CATALOG: tuple[EntityTypeInfo, ...] = (
                    "ocultan siempre."),
 )
 
-_BY_ID = {info.id: info for info in _CATALOG}
 
 
 def entity_catalog() -> list[EntityTypeInfo]:

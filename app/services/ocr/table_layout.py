@@ -17,10 +17,6 @@ CASE_ROW_ID_RE = re.compile(
     re.IGNORECASE,
 )
 
-NUMERIC_CASE_ROW_ID_RE = re.compile(
-    r"^\s*(?:ID)?[\s\-_/.:]*\d{2,}",
-    re.IGNORECASE,
-)
 
 
 class OcrTableLayoutAnalyzer:

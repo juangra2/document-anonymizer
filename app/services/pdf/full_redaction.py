@@ -65,7 +65,6 @@ _DNI_WEAK_SIGNALS: tuple[tuple[str, re.Pattern[str]], ...] = (
         r"\bAPELLIDOS\b[\s\S]{0,120}?\bNOMBRE\b|\bCOGNOMS\b[\s\S]{0,120}?\bNOM\b")),
 )
 
-_DNI_SIGNALS = _DNI_STRONG_SIGNALS + _DNI_WEAK_SIGNALS
 
 # Zona de lectura mecanica completa: varias lineas largas de solo mayusculas,
 # cifras y rellenos "<".  Lleva el numero, el nombre y los apellidos, y basta
@@ -121,8 +120,6 @@ _TAX_FAMILY_B: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("hecho", re.compile(r"HECHO IMPONIBLE")),
 )
 
-# Referencias que identifican el impreso, para propagar a páginas contiguas.
-_MODEL_REF_RE = re.compile(r"\bMODELO?\s*(0?\d{3})\b")
 _DOC_REF_RE = re.compile(
     r"\b(\d{3}-\d{4}-\d{6,})\b"
     r"|N[.º°O]?\s*JUSTIFICANTE[:\s]*([A-Z0-9\-]{6,})"

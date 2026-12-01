@@ -121,16 +121,6 @@ class Paquete:
     def nombres(self, prefijo: str = "") -> list[str]:
         return sorted(n for n in self.partes if n.startswith(prefijo))
 
-    def tipo_de(self, nombre: str) -> str:
-        tipos = self.xml("[Content_Types].xml")
-        for o in tipos.iter(f"{{{CT}}}Override"):
-            if o.get("PartName", "").lstrip("/") == nombre:
-                return o.get("ContentType", "")
-        ext = nombre.rsplit(".", 1)[-1].lower()
-        for d in tipos.iter(f"{{{CT}}}Default"):
-            if d.get("Extension", "").lower() == ext:
-                return d.get("ContentType", "")
-        return ""
 
     def destinos(self, origen: str) -> dict[str, str]:
         """Id de relacion -> parte de destino (las internas) de una parte."""

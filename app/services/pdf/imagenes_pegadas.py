@@ -14,10 +14,6 @@ pagina por los ya tachados: antes se tachaba con la lectura por lineas de
 EasyOCR y barras estimadas por la anchura de los caracteres, y asomaban trozos
 de los datos.  Una imagen sin texto no se toca.  El texto de la pagina sigue
 siendo seleccionable.
-
-Sin `procesar` (las pruebas que fijan la lectura), lo de antes: solo los datos
-que se leen, y una segunda lectura del recorte tachado que lo tapa entero si aun
-se lee un dato fiable, salvo que parezca una firma.
 """
 from __future__ import annotations
 
@@ -26,7 +22,7 @@ from pathlib import Path
 from typing import Callable
 
 import fitz
-from PIL import Image, ImageDraw
+from PIL import Image
 
 from app.core.config import settings
 from app.services.ocr.models import OcrPage
@@ -115,27 +111,6 @@ def _pixeles(doc: fitz.Document, xref: int) -> Image.Image:
     return Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
 
 
-def _deshacer_giro(r: fitz.Rect, giro: int, ancho: int, alto: int) -> fitz.Rect:
-    """Rect en la imagen girada `giro` grados (PIL, antihorario, expand) -> imagen original."""
-    def punto(u, v):
-        if giro == 90:
-            return ancho - v, u
-        if giro == 180:
-            return ancho - u, alto - v
-        if giro == 270:
-            return v, alto - u
-        return u, v
-    a, b = punto(r.x0, r.y0), punto(r.x1, r.y1)
-    return fitz.Rect(min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1]))
-
-
-def _a_pagina(r: fitz.Rect, ancho: int, alto: int, transform) -> fitz.Rect:
-    m = fitz.Matrix(transform)
-    esquinas = [fitz.Point(x / ancho, y / alto) * m for x in (r.x0, r.x1) for y in (r.y0, r.y1)]
-    return fitz.Rect(min(p.x for p in esquinas), min(p.y for p in esquinas),
-                     max(p.x for p in esquinas), max(p.y for p in esquinas))
-
-
 def _datos(ocr: OcrPage, analyzer, mode: str) -> list[tuple[PiiEntity, list[fitz.Rect]]]:
     """Entidades del texto leido, con sus cajas en pixeles de la imagen leida."""
     from app.services.layout.models import PageZone, ZoneType
@@ -163,11 +138,12 @@ def _datos(ocr: OcrPage, analyzer, mode: str) -> list[tuple[PiiEntity, list[fitz
 def revisar_imagenes(page: fitz.Page, analyzer, mode: str = "strict",
                      leer: Lector | None = None,
                      procesar: Procesador | None = None) -> list[ImagenRevisada]:
-    """Lee cada imagen pegada de la pagina y decide que tachar en ella."""
+    """Lee cada imagen pegada de la pagina y decide que tachar en ella.
+
+    `procesar` es el camino de las imagenes (por defecto, el de un Word); las
+    pruebas pasan uno falso."""
     from app.services.ocr.orientation import resolve_orientation
     from app.services.pdf.full_redaction import DNI_SCAN, classify_page
-    from app.services.pdf.scanned_redactor import TIPOS_FIABLES_RED
-    from app.services.vision.scanned_marks import parece_firma
 
     infos = imagenes_de_la_pagina(page)
     if not infos:
@@ -187,16 +163,10 @@ def revisar_imagenes(page: fitz.Page, analyzer, mode: str = "strict",
             escala = (tope / (original.width * original.height)) ** 0.5
             original = original.resize((max(1, int(original.width * escala)),
                                         max(1, int(original.height * escala))))
-        ancho, alto = original.size
         bbox = fitz.Rect(info["bbox"])
         orient = resolve_orientation(original, leer)
-        leida = original.rotate(orient.angle, expand=True) if orient.angle else original
         ocr = orient.ocr_page
         r = ImagenRevisada(bbox=bbox, xref=info["xref"], giro=orient.angle)
-
-        def a_pagina(rect_leido: fitz.Rect) -> fitz.Rect:
-            return _a_pagina(_deshacer_giro(rect_leido, orient.angle, ancho, alto),
-                             ancho, alto, info["transform"])
 
         if classify_page(ocr.text) == DNI_SCAN:
             r.copia = r.entera = True
@@ -209,33 +179,10 @@ def revisar_imagenes(page: fitz.Page, analyzer, mode: str = "strict",
             revisadas.append(r)
             continue
 
-        if procesar is not None:
-            # Con texto, como dentro de un Word; sin texto, no se toca.
-            if ocr.tokens:
-                r.reemplazo, r.entidades, r.copia = procesar(completa)
-                r.entera = r.copia
-                revisadas.append(r)
-            continue
-
-        datos = _datos(ocr, analyzer, mode)
-        if not datos:
-            if ocr.tokens:
-                revisadas.append(r)
-            continue
-        r.entidades = [e for e, _ in datos]
-        # Segunda lectura del recorte ya tachado (la red de seguridad, en pequeno).
-        tachada = leida.copy()
-        dibujo = ImageDraw.Draw(tachada)
-        for _, rects in datos:
-            for x in rects:
-                dibujo.rectangle([int(x.x0) - 2, int(x.y0) - 2, int(x.x1) + 2, int(x.y1) + 2], fill="black")
-        residuos = _datos(leer(tachada), analyzer, mode)
-        fiable = any(e.entity_type in TIPOS_FIABLES_RED for e, _ in residuos)
-        if residuos and (fiable or len(residuos) >= 2) and not parece_firma(
-                leida, fitz.Rect(0, 0, *leida.size)):
-            r.entera = True
-            r.rects = [bbox]
-        else:
-            r.rects = [a_pagina(x) for _, rects in datos + residuos for x in rects]
-        revisadas.append(r)
+        # Con texto, como dentro de un Word; sin texto, no se toca.
+        if ocr.tokens:
+            procesar = procesar or procesador_de_imagenes(analyzer, mode)
+            r.reemplazo, r.entidades, r.copia = procesar(completa)
+            r.entera = r.copia
+            revisadas.append(r)
     return revisadas

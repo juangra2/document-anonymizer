@@ -1,7 +1,7 @@
 [project]
 name = "document-anonymizer"
 version = "0.1.0"
-description = "API backend for irreversible PDF anonymization"
+description = "Anonimizacion irreversible de PDF, imagenes, Word, Excel, CSV, texto y Markdown, con seudonimizacion reversible opcional"
 requires-python = ">=3.11"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
@@ -27,6 +27,11 @@ dependencies = [
     "lxml",
     "python-docx",
     "openpyxl",
+    # Texto y Markdown: la codificacion de un texto antiguo y la estructura del Markdown.
+    "charset-normalizer",
+    "markdown-it-py",
+    # Seudonimizacion: la tabla cifrada (AES-256-GCM, scrypt).
+    "cryptography",
 ]
 
 [project.optional-dependencies]
@@ -34,15 +39,14 @@ test = [
     "pytest>=8.0",
     "httpx>=0.27",
     "reportlab>=4.0",
+    "qrcode",
+    # scripts/probar_interfaz.py (el guion de navegador).
+    "playwright",
 ]
 # MinerU 2.5-Pro (motor OCR principal, VLM).  El motor importa mineru_vl_utils.
 # Pesos: hf download opendatalab/MinerU2.5-Pro-2604-1.2B --local-dir data/model/MinerU2.5-Pro-2604-1.2B
 mineru = [
     "mineru-vl-utils[transformers]>=0.2.7",
-]
-# Older magic-pdf package name (MinerU <1.0)
-magic-pdf = [
-    "magic-pdf[full]>=0.9",
 ]
 # Transformer NER backend (Presidio TransformersNlpEngine).
 # Enable at runtime with NER_ENGINE=transformers.

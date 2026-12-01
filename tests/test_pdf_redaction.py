@@ -108,6 +108,5 @@ def test_pdf_redaction_accepts_scanned_or_image_only_pdf(tmp_path):
     assert report.pages == 1
     assert report.document_type in {
         "pdf_scanned",
-        "pdf_rasterized_ocr",
         "pdf_hybrid",
     }

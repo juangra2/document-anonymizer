@@ -14,7 +14,6 @@ Flow per page
 from __future__ import annotations
 
 import re
-from collections import defaultdict
 from contextlib import contextmanager
 from io import BytesIO
 from pathlib import Path
@@ -48,7 +47,7 @@ from app.services.pii.code_policy import code_may_stay_visible
 from app.services.pii.label_types import structural_rects_released
 from app.services.pdf.redaction_plan import RedactionPlan
 from app.services.pii.models import PiiEntity
-from app.services.vision.code_detector import detect_redactable_codes, detect_visual_code_rects
+from app.services.vision.code_detector import detect_redactable_codes
 from app.services.vision.signature_region import detect_signature_rects
 
 # Render DPI used only for visual QR detection — not full-page OCR.

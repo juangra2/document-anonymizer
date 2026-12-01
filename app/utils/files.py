@@ -4,17 +4,7 @@ from pathlib import Path
 from fastapi import UploadFile
 
 from app.core.config import settings
-from app.core.errors import DocumentTooLargeError, FileValidationError
-
-
-PII_FILENAME_PATTERNS = [
-    re.compile(r"\b\d{8}[A-Z]\b", re.IGNORECASE),
-    re.compile(r"\b[XYZ]\d{7}[A-Z]\b", re.IGNORECASE),
-    re.compile(r"\b[A-HJNPQRSUVW]\d{7}[0-9A-J]\b", re.IGNORECASE),
-    re.compile(r"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b"),
-    re.compile(r"(?<!\d)(?:\+34[\s\-]?)?(?:6|7|8|9)\d{2}[\s\-]?\d{3}[\s\-]?\d{3}(?!\d)"),
-    re.compile(r"\bES\d{2}(?:[\s\-]?\d{4}){5}\b", re.IGNORECASE),
-]
+from app.core.errors import DocumentTooLargeError
 
 
 class FileTooLargeError(DocumentTooLargeError):
@@ -42,14 +32,6 @@ async def save_upload_to_path(upload: UploadFile, destination: Path) -> int:
             out.write(chunk)
 
     return written
-
-
-def assert_pdf_magic(path: Path) -> None:
-    with path.open("rb") as f:
-        header = f.read(5)
-
-    if header != b"%PDF-":
-        raise FileValidationError("Uploaded file is not a valid PDF.")
 
 
 DOWNLOAD_STEM = "documento_anonimizado"

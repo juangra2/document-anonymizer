@@ -57,8 +57,7 @@ from app.core.errors import OfficeMacrosError, ProcessingError, UnsupportedDocum
 from app.schemas.report import CONTENT_NOT_REVIEWED, CodedWarning, ProcessingReport
 from app.services.office.barrido import barrer
 from app.services.office.docx import _sin_etiqueta, marcador
-from app.services.office.paquete import (Paquete, Plazo, limpiar_propiedades, rels_de, resolver, tipo_office,
-                                         verificar)
+from app.services.office.paquete import Paquete, Plazo, limpiar_propiedades, tipo_office, verificar
 from app.services.office.verificador import revisar
 
 S = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"

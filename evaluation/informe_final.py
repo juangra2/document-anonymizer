@@ -6,10 +6,10 @@ Todo sale de ficheros bajo seguimiento, asi que se regenera tras cada medicion:
   evaluation/reference/c8/lectura_barras.json                          lectura de barras y fugas
   evaluation/reference/c8/banco_contacto.json                          banco de telefonos y direcciones
   evaluation/reference/c8/comprobaciones.json                          casos dificiles y metadatos
-  evaluation/linea_base/transicion_contabilidad.json                   evolucion (linea base a c8)
+  evaluation/historico/transicion_contabilidad.json                    evolucion (linea base a c8)
 
 La medicion de referencia es la ultima de MEDICIONES (c8); c4, la anterior,
-sigue en evaluation/reference/c4/ y en la evolucion como referencia historica.
+queda en la evolucion (evaluation/historico/) como referencia historica.
   docs/memoria.md, seccion "Limitaciones conocidas"
 
 El HTML es autocontenido: sin librerias ni fuentes de internet.
@@ -186,7 +186,7 @@ def generar(ref: Path, salida: Path) -> None:
     res = {c: _json(ref / f"resultados_{c}.json") for c in CORPUS}
     barras = _json(ref / "lectura_barras.json")
     comp = _json(ref / "comprobaciones.json")
-    trans = _json(RAIZ / "evaluation/linea_base/transicion_contabilidad.json")
+    trans = _json(RAIZ / "evaluation/historico/transicion_contabilidad.json")
     final = trans[FINAL_CLAVE]
     codigo = re.search(r"codigo (\w+)", final.get("fuente", ""))
     codigo = codigo.group(1) if codigo else "?"
@@ -404,7 +404,7 @@ por ejemplo, se tacha pero el corpus no lo anota.</p>
 {_limitaciones()}
 
 <footer>Generado a partir de <code>{_e(ref.relative_to(RAIZ).as_posix())}</code>,
-<code>evaluation/linea_base/transicion_contabilidad.json</code> y la memoria técnica (<code>docs/memoria.md</code>).
+<code>evaluation/historico/transicion_contabilidad.json</code> y la memoria técnica (<code>docs/memoria.md</code>).
 Para regenerarlo: <code>python -m evaluation.informe_final</code>.</footer>
 </main>
 </body>

@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import re
 
-from app.services.layout.models import PageZone, ZonedPage, ZoneType
+from app.services.layout.models import ZonedPage, ZoneType
 from app.services.pii.models import PiiEntity
 
 # Entity types subject to institutional suppression.

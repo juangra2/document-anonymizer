@@ -19,7 +19,6 @@ import contextvars
 import dataclasses
 import logging
 import re
-from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeout
 from io import BytesIO
 from pathlib import Path
@@ -46,7 +45,6 @@ from app.schemas.report import (
 from app.services.layout.models import PageZone, ZoneToken, ZoneType
 from app.services.layout.segmenters import OcrPageSegmenter
 from app.services.layout.zone_config import ALL_PII_TYPES, get_detector_config
-from app.services.ocr.base import OcrEngine
 from app.services.ocr import ajustes
 from app.services.ocr.factory import get_ocr_engine, get_word_ocr_engine
 from app.services.ocr.models import OcrPage, OcrToken
@@ -60,14 +58,13 @@ from app.services.pdf.plan_pages import (MARCA_IMAGEN_SUELTA, is_image_dominant_
 from app.services.pii.analyzer import PiiAnalyzer
 from app.services import cancellation, notices, progress
 from app.services.storage.temp_storage import scratch_dir
-from app.services.pii.code_policy import QR_TYPE, code_may_stay_visible
+from app.services.pii.code_policy import code_may_stay_visible
 from app.services.pii.label_types import structural_rects_released
 from app.services.pdf.redaction_plan import RedactionPlan
 from app.services.pii.gazetteer import normalize as _norm_token
 from app.services.pii.models import PiiEntity
 from app.services.vision.card_region import card_regions
-from app.services.vision.code_detector import detect_redactable_codes, detect_visual_code_rects
-from app.services.vision.scanned_marks import detect_stamp_rects, parece_firma
+from app.services.vision.scanned_marks import parece_firma
 from app.services.pdf.fondos import es_fondo as _es_fondo
 
 logger = logging.getLogger(__name__)
@@ -1446,10 +1443,6 @@ def _contar(caso: str) -> None:
     CASOS_EMPAREJADO[caso] = CASOS_EMPAREJADO.get(caso, 0) + 1
 
 
-def reiniciar_casos_emparejado() -> None:
-    CASOS_EMPAREJADO.clear()
-
-
 def _entity_rects_via_easy(
     entity: PiiEntity,
     zone: PageZone,
@@ -1734,15 +1727,6 @@ def _released_form_entities(zone, analyzer, mode, page_context, easy_words, easy
     return out
 
 
-def _mostly_same(a: fitz.Rect, b: fitz.Rect) -> bool:
-    """Dos rects que señalan el mismo objeto (solapan >= 50 % del menor)."""
-    inter = fitz.Rect(a) & b
-    if inter.is_empty:
-        return False
-    smaller = min(a.get_area(), b.get_area()) or 1.0
-    return inter.get_area() >= 0.5 * smaller
-
-
 def _center_in_any(rect: fitz.Rect, containers: list[fitz.Rect]) -> bool:
     cx = (rect.x0 + rect.x1) / 2
     cy = (rect.y0 + rect.y1) / 2
@@ -1961,12 +1945,6 @@ RED_SEGURIDAD: dict[str, int] = {
 #: Detalle por residuo (tipo, si cae en imagen pegada y que se hizo), sin
 #: valores: es lo que permite medir si la regla de tipos fiables es la buena.
 RED_DETALLE: list[dict] = []
-
-
-def reiniciar_red() -> None:
-    for clave in RED_SEGURIDAD:
-        RED_SEGURIDAD[clave] = 0
-    RED_DETALLE.clear()
 
 
 def _residuos_situados(zoned_page, analyzer: PiiAnalyzer, mode: str) -> list[tuple]:

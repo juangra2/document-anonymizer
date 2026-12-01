@@ -1,9 +1,8 @@
 import re
 import unicodedata
 
-import fitz
 
-from app.services.pdf.extractor import PageText, WordBox
+from app.services.pdf.extractor import WordBox
 
 
 FIELD_LABELS: list[list[str]] = [
@@ -286,57 +285,6 @@ def find_label_length_at_row_start(row_tokens: list[str]) -> int | None:
     return None
 
 
-def rect_for_words(words: list[WordBox], padding: float = 0.5) -> fitz.Rect:
-    rect = fitz.Rect(words[0].rect)
-
-    for word in words[1:]:
-        rect |= word.rect
-
-    rect.x0 -= padding
-    rect.y0 -= padding
-    rect.x1 += padding
-    rect.y1 += padding
-
-    return rect
-
-
-def rects_for_labeled_table_values(
-    page_text: PageText,
-    padding: float = 0.5,
-) -> list[fitz.Rect]:
-    rects: list[fitz.Rect] = []
-
-    rows = group_words_by_visual_row(page_text.words)
-
-    for row in rows:
-        row_tokens = [normalize_token(word.text) for word in row]
-        label_length = find_label_length_at_row_start(row_tokens)
-
-        if label_length is None:
-            continue
-
-        label_words = row[:label_length]
-        value_words = row[label_length:]
-
-        if not value_words:
-            continue
-
-        value_text = " ".join(word.text for word in value_words).strip()
-
-        if not value_text:
-            continue
-
-        if _looks_like_safe_value(value_text):
-            continue
-
-        if not _has_table_like_gap(label_words, value_words):
-            continue
-
-        rects.append(rect_for_words(value_words, padding=padding))
-
-    return rects
-
-
 def _has_table_like_gap(
     label_words: list[WordBox],
     value_words: list[WordBox],
@@ -354,38 +302,3 @@ def _has_table_like_gap(
 
     return gap >= max(8.0, avg_height * 0.8)
 
-
-def _looks_like_safe_value(value: str) -> bool:
-    normalized = normalize_token(value)
-
-    # Solo consideramos seguros valores claramente no sensibles,
-    # normalmente restos de títulos o texto boilerplate corto.
-    if normalized in SAFE_VALUE_TEXTS:
-        return True
-
-    if normalized.startswith("de prueba"):
-        return True
-
-    if normalized in {
-        "prueba",
-        "ficticio",
-        "ficticia",
-        "datos ficticios",
-        "valor ficticio",
-        "dato ficticio",
-    }:
-        return True
-
-    # Si contiene un patrón sensible claro, nunca es seguro.
-    if SENSITIVE_VALUE_HINT_RE.search(value):
-        return False
-
-    # Si tiene números, no lo consideramos seguro:
-    # puede ser fecha, DNI, código postal, teléfono, matrícula, expediente, etc.
-    if any(char.isdigit() for char in normalized):
-        return False
-
-    # Importante:
-    # No marcar como seguro cualquier texto corto sin números,
-    # porque puede ser un nombre: "Lucia Martin Pruebas".
-    return False

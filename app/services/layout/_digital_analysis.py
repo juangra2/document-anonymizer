@@ -504,11 +504,6 @@ def _cell_rect_for_column_and_row(
     return fitz.Rect(x0 + padding, row_top - padding, x1 - padding, row_bottom + padding)
 
 
-def _padded_rect(rect: fitz.Rect, padding_x: float, padding_y: float) -> fitz.Rect:
-    return fitz.Rect(rect.x0 - padding_x, rect.y0 - padding_y,
-                     rect.x1 + padding_x, rect.y1 + padding_y)
-
-
 def _field_label_length(words) -> int | None:
     """Etiqueta de formulario reconocida al inicio de *words* (camino digital)."""
     return find_label_length_at_row_start([normalize_token(w.text) for w in words])

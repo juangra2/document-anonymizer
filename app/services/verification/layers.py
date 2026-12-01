@@ -155,7 +155,6 @@ def check_ocr(
 ) -> LayerResult:
     """Render the page (or only `clip`), run OCR, then PII-analyse each zone's text."""
     from app.services.layout.zone_config import get_detector_config
-    from app.services.layout.models import ZoneType
 
     started = perf_counter()
     warnings: list[str] = []

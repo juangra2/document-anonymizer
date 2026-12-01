@@ -123,18 +123,6 @@ def _quitar(e: etree._Element) -> None:
     e.getparent().remove(e)
 
 
-def _run_con_texto(texto: str, plantilla: etree._Element | None = None) -> etree._Element:
-    r = etree.Element(w("r"))
-    if plantilla is not None:
-        rpr = plantilla.find(w("rPr"))
-        if rpr is not None:
-            r.append(etree.fromstring(etree.tostring(rpr)))
-    t = etree.SubElement(r, w("t"))
-    t.text = texto
-    t.set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
-    return r
-
-
 # --- limpieza (tambien en solo metadatos) ----------------------------------------
 
 def _limpiar_texto(raiz: etree._Element, cuenta: Counter) -> None:

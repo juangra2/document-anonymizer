@@ -40,7 +40,6 @@ REVIEW_PLAN_WITHOUT_TITLEBLOCK = "plan_without_titleblock"
 REVIEW_FULL_REDACTION_PAGES = "full_redaction_pages"
 REVIEW_LOW_OCR_CONFIDENCE = "low_ocr_confidence"
 REVIEW_PAGES_SKIPPED = "pages_skipped"
-REVIEW_NO_TEXT_DETECTED = "no_text_detected"
 
 #: Todos: cada uno necesita su frase en la pantalla (lo comprueba test_web.py).
 CODED_WARNING_CODES = (PLAN_TITLEBLOCK_ONLY_VERIFIED, PAGES_NOT_VERIFIED,
@@ -188,7 +187,6 @@ class ProcessingReport(BaseModel):
         "pdf_scanned",
         "pdf_hybrid",
         "pdf_scanned_or_image_only",
-        "pdf_rasterized_ocr",
         "image",
         "docx",
         "xlsx",

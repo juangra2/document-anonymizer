@@ -484,24 +484,6 @@ class OcrFormLayoutAnalyzer:
         return items
     
 
-    def has_form_layout(
-        self,
-        tokens: list[OcrToken],
-        min_labels: int = 3,
-    ) -> bool:
-        rows = self.group_tokens_by_row(tokens)
-
-        labels_found = 0
-
-        for row in rows:
-            label_end_index = self._find_label_prefix_token_end_index(row)
-
-            if label_end_index is not None:
-                labels_found += 1
-
-        return labels_found >= min_labels
-    
-
     def _rects_for_labeled_row(
         self,
         row: list[OcrToken],
@@ -653,21 +635,6 @@ class OcrFormLayoutAnalyzer:
 
         return None
 
-    def _find_label_prefix_match(
-        self,
-        row: list[OcrToken],
-        spans: list[RowTokenSpan],
-    ) -> int | None:
-        """
-        Devuelve la posición textual final de la etiqueta.
-        Se mantiene para compatibilidad con lógica previa.
-        """
-        end_index = self._find_label_prefix_token_end_index(row)
-
-        if end_index is None:
-            return None
-
-        return spans[end_index - 1].end
 
 
     def _find_label_prefix_token_end_index(
@@ -746,36 +713,6 @@ class OcrFormLayoutAnalyzer:
             label_entity_type(row_text),
         )]
 
-    def _rects_for_row_range(
-        self,
-        spans: list[RowTokenSpan],
-        start: int,
-        end: int,
-    ) -> list[fitz.Rect]:
-        rects: list[fitz.Rect] = []
-
-        for span in spans:
-            if span.end <= start or span.start >= end:
-                continue
-
-            local_start = max(start, span.start) - span.start
-            local_end = min(end, span.end) - span.start
-
-            token = span.token
-
-            if self.is_label_only(token.text):
-                continue
-
-            rect = rect_for_token_range(
-                token=token,
-                local_start=local_start,
-                local_end=local_end,
-            )
-
-            if rect is not None:
-                rects.append(rect)
-
-        return rects
 
     @staticmethod
     def _build_row_text_and_spans(
@@ -805,46 +742,6 @@ class OcrFormLayoutAnalyzer:
 
         return "".join(parts), spans
 
-    def _rect_for_signature_row(
-        self,
-        row: list[OcrToken],
-    ) -> fitz.Rect | None:
-        firma_token: OcrToken | None = None
-        fecha_token: OcrToken | None = None
-
-        for token in row:
-            normalized = normalize_text(token.text).strip(":")
-
-            if normalized.startswith("firma"):
-                firma_token = token
-
-            if normalized.startswith("fecha"):
-                fecha_token = token
-
-        if firma_token is None:
-            return None
-
-        row_y0 = min(token.rect.y0 for token in row)
-        row_y1 = max(token.rect.y1 for token in row)
-        row_height = max(18.0, row_y1 - row_y0)
-
-        x0 = firma_token.rect.x1 + row_height * 1.3
-
-        if fecha_token is not None:
-            x1 = fecha_token.rect.x0 - row_height * 1.2
-        else:
-            x1 = x0 + row_height * 9
-
-        if x1 <= x0:
-            return None
-
-        # La firma suele estar por encima de la línea "Firma:", no debajo.
-        return fitz.Rect(
-            x0,
-            row_y0 - row_height * 1.8,
-            x1,
-            row_y1 + row_height * 0.4,
-        )
 
     @staticmethod
     def _rect_for_tokens(

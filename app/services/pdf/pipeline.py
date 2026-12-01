@@ -19,7 +19,7 @@ from app.services.layout.segmenters import OcrPageSegmenter
 from app.services.layout.zone_config import ALL_PII_TYPES
 from app.services.ocr.factory import get_ocr_engine
 from app.services.pdf.hybrid_redactor import redact_pdf_hybrid_secure
-from app.services.pdf.inspector import PdfInspection, inspect_pdf_for_phase1
+from app.services.pdf.inspector import inspect_pdf_for_phase1
 from app.services.pdf.limpieza import inventario_metadatos
 from app.services.pdf.redactor import redact_pdf_digital
 from app.services.pdf.scanned_redactor import redact_pdf_scanned
@@ -103,26 +103,12 @@ class PdfAnonymizationPipeline:
         self, input_path, output_path, job_id, mode, inspection, collect_entities,
     ) -> ProcessingReport:
 
-        if settings.pdf_processing_mode == "raster_ocr":
-            report = self._process_pdf_as_raster_ocr(input_path, output_path, job_id, mode, collect_entities)
-        elif settings.pdf_processing_mode == "hybrid_secure":
-            report = self._process_pdf_hybrid_secure(input_path, output_path, job_id, mode, inspection, collect_entities)
-        else:
-            report = self._process_pdf_auto(input_path, output_path, job_id, mode, inspection, collect_entities)
-
-        return report
+        # Un solo camino: digital, escaneado, o pagina a pagina si es hibrido.
+        return self._process_pdf_hybrid_secure(input_path, output_path, job_id, mode, inspection, collect_entities)
 
     # ------------------------------------------------------------------
     # Mode dispatchers
     # ------------------------------------------------------------------
-
-    def _process_pdf_as_raster_ocr(self, input_path, output_path, job_id, mode, collect_entities=False):
-        return redact_pdf_scanned(
-            input_path=input_path, output_path=output_path,
-            job_id=job_id, analyzer=self._analyzer, mode=mode,
-            document_type="pdf_rasterized_ocr",
-            collect_entities=collect_entities,
-        )
 
     def _process_pdf_hybrid_secure(self, input_path, output_path, job_id, mode, inspection, collect_entities=False):
         if inspection.document_type == "pdf_digital":
@@ -166,11 +152,6 @@ class PdfAnonymizationPipeline:
                 zona_gris, settings.ocr_imagen_minima * 100,
             )
         return report
-
-    def _process_pdf_auto(self, input_path, output_path, job_id, mode, inspection, collect_entities=False):
-        if inspection.document_type == "pdf_digital":
-            return self._process_digital_pdf(input_path, output_path, job_id, mode, collect_entities)
-        return self._process_scanned_pdf(input_path, output_path, job_id, mode, collect_entities)
 
     def _process_digital_pdf(self, input_path, output_path, job_id, mode, collect_entities=False):
         report = redact_pdf_digital(

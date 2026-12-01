@@ -1,7 +1,7 @@
 """Qué cambia documento a documento entre dos corridas de evaluación.
 
 Uso:
-    python -m evaluation.comparar_documentos evaluation/reference/results_ext.json evaluation/results.json
+    python -m evaluation.comparar_documentos evaluation/reference/c8/resultados_digital.json evaluation/results.json
 
 Lista, por tipo y por documento, los FN y FP que aparecen (+) y los que
 desaparecen (-), y los cambios de estado de la API.  Agrupa además por tipo de

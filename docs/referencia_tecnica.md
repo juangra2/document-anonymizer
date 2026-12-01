@@ -692,7 +692,7 @@ activos, `enabled_types` para los marcados que vienen apagados). **Para añadir 
 crear `js/texts/va.js` con las mismas claves que `es.js` y registrarlo en `js/texts/index.js`.
 
 `python scripts/probar_interfaz.py` recorre los flujos en un navegador real (Playwright) contra el
-servicio arrancado y guarda capturas; las de las pantallas clave están en [`interfaz/`](interfaz/).
+servicio arrancado y guarda capturas de cada pantalla (en `capturas/`, fuera de git).
 
 ---
 
@@ -774,8 +774,7 @@ curl -o anonimizado.pdf "http://localhost:8000/jobs/3f2a…/result?output=pdf"
 - Escaneado: 28 (`output/scanned_mitad_pdfs`, `output/scanned_mitad_labels`).
 - Híbrido: 24 (`output/hybrid_mitad_pdfs`, `output/hybrid_mitad_labels`).
 - Extensión: 90 documentos difíciles (presupuestos de obra, copias de DNI, autoliquidaciones),
-  limpios, escaneados y girados (`output/ext_pdfs`, `output/ext_labels`). Su única medición está en
-  `evaluation/reference/results_ext.json`.
+  limpios, escaneados y girados (`output/ext_pdfs`, `output/ext_labels`).
 
 **Medir** (con la API arrancada; antes, `tests/test_casos_dificiles_reales.py`, los únicos que cubren
 copias pegadas con texto encima):
@@ -900,11 +899,10 @@ concluyente (no se encuentra ni en la entrada, o está bajo una página en negro
 - `evaluation/reference/c8/`: la medición de referencia, del 18-11-2026 (resultados de los tres
   corpus, lectura de barras con las fugas clasificadas, banco de teléfonos y direcciones,
   comprobaciones). Las comparaciones de una medición nueva se hacen contra ella.
-- `evaluation/reference/c4/`: la referencia anterior (19-10-2026), con los mismos ficheros; se
-  conserva como referencia histórica.
-- `evaluation/linea_base/`: la línea base, la tabla de todas las mediciones
-  (`transicion_contabilidad.json`) y cómo leerla (`LEEME.md`). Sus resultados y
-  `scripts/recontar_resultados.py` permiten volver a contarla si cambia el evaluador.
+- `evaluation/historico/`: la evolución de todas las mediciones, de la línea base a la
+  referencia vigente (`transicion_contabilidad.json`, que lee el informe final) y cómo leerla
+  (`LEEME.md`). Los resultados completos de las mediciones anteriores no se guardan: se pueden
+  repetir con el código de su commit.
 
 **Otras pruebas**:
 

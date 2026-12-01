@@ -27,15 +27,13 @@ OCR pages
 """
 from __future__ import annotations
 
-import statistics
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 import fitz
 from PIL import Image
 
 from app.services.layout.models import PageZone, ZoneToken, ZonedPage, ZoneType
-from app.services.ocr.form_layout import OcrFormLayoutAnalyzer, padded_rect
+from app.services.ocr.form_layout import OcrFormLayoutAnalyzer
 from app.services.ocr.models import OcrPage, OcrToken
 from app.services.vision.scanned_marks import detect_signature_rects, detect_stamp_rects
 from app.services.ocr.table_layout import OcrTableLayoutAnalyzer

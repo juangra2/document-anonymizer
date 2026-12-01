@@ -130,9 +130,6 @@ class Job:
         """La tabla de seudonimos, cifrada: se borra con la carpeta del trabajo."""
         return self.directory / "tabla.tabla"
 
-    @property
-    def is_terminal(self) -> bool:
-        return self.status in ("completed", "failed", "expired")
 
 
 class JobStore:
