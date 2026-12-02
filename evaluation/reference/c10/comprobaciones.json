@@ -1,7 +1,7 @@
 {
  "casos_dificiles": {
   "comprobado_por": "tests/test_casos_dificiles.py (inventados, en la suite) y tests/test_casos_dificiles_reales.py (reales, fuera del repositorio)",
-  "fecha": "2026-11-18",
+  "fecha": "2026-12-02",
   "inventados": [
    {
     "caso": "Certificado bancario con el IBAN repetido en la prosa",
@@ -31,7 +31,7 @@
  },
  "metadatos": {
   "comprobado_por": "evaluation/comprobar_metadatos.py (ExifTool 13.59 y qpdf 12.4.2) y tests/test_metadatos_salida.py",
-  "fecha": "2026-11-18",
+  "fecha": "2026-12-02",
   "principio": "En el PDF entregado no queda nada oculto ni interactivo: todo lo que se ve ha pasado por el análisis y lo demás se quita.",
   "filas": [
    {
@@ -83,6 +83,6 @@
     "hibrido": "se quitan"
    }
   ],
-  "resultado": "Los cuatro casos de prueba cargados de metadatos (PDF digital con autor, XMP y comentarios; foto de móvil con EXIF y GPS; documento mixto; PDF guardado de forma incremental con una versión anterior sin tachar), por los tres caminos, y las 152 salidas de c8 de la muestra de la lectura de barras: ExifTool y qpdf no encuentran nada en la salida."
+  "resultado": "Los cuatro casos de prueba cargados de metadatos (PDF digital con autor, XMP y comentarios; foto de móvil con EXIF y GPS; documento mixto; PDF guardado de forma incremental con una versión anterior sin tachar), por los tres caminos, y las 152 salidas de c10 de la muestra de la lectura de barras: ExifTool y qpdf no encuentran nada en la salida."
  }
 }

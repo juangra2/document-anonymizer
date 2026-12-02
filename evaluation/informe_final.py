@@ -2,20 +2,20 @@
 
 Todo sale de ficheros bajo seguimiento, asi que se regenera tras cada medicion:
 
-  evaluation/reference/c8/resultados_{digital,escaneado,hibrido}.json   metricas por corpus y tipo
-  evaluation/reference/c8/lectura_barras.json                          lectura de barras y fugas
-  evaluation/reference/c8/banco_contacto.json                          banco de telefonos y direcciones
-  evaluation/reference/c8/comprobaciones.json                          casos dificiles y metadatos
-  evaluation/historico/transicion_contabilidad.json                    evolucion (linea base a c8)
+  evaluation/reference/c10/resultados_{digital,escaneado,hibrido}.json   metricas por corpus y tipo
+  evaluation/reference/c10/lectura_barras.json                          lectura de barras y fugas
+  evaluation/reference/c10/banco_contacto.json                          banco de telefonos y direcciones
+  evaluation/reference/c10/comprobaciones.json                          casos dificiles y metadatos
+  evaluation/historico/transicion_contabilidad.json                    evolucion (linea base a c10)
 
-La medicion de referencia es la ultima de MEDICIONES (c8); c4, la anterior,
-queda en la evolucion (evaluation/historico/) como referencia historica.
+La medicion de referencia es la ultima de MEDICIONES (c10); las anteriores (c8,
+c4...) quedan en la evolucion (evaluation/historico/) como referencia historica.
   docs/memoria.md, seccion "Limitaciones conocidas"
 
 El HTML es autocontenido: sin librerias ni fuentes de internet.
 
 Uso:
-    python -m evaluation.informe_final [--ref evaluation/reference/c8] [--salida evaluation/informe_final.html]
+    python -m evaluation.informe_final [--ref evaluation/reference/c10] [--salida evaluation/informe_final.html]
 """
 from __future__ import annotations
 
@@ -41,6 +41,7 @@ MEDICIONES = [
     ("c3_2026_10_14", "c3", "14-10-2026", "Barrido de todas las apariciones de un dato, filtro de contacto institucional, nombres en el pie."),
     ("c4_2026_10_19", "c4", "19-10-2026", "Imágenes pegadas leídas por separado, formularios, páginas giradas, dos columnas, firmas en fila."),
     ("c8_2026_11_18", "c8", "18-11-2026", "Word, Excel, texto y CSV; una palabra común ya no se toma por un nombre (títulos en mayúsculas, cabeceras de tabla)."),
+    ("c10_2026_12_02", "c10", "02-12-2026", "Acta de un pleno: copia de DNI pegada tapada entera, imagen pegada tratada como en Word, tablas de personas, NIE válido siempre, cargos que no son personas."),
 ]
 # La medicion de referencia: la ultima.
 FINAL_CLAVE, FINAL_NOMBRE, FINAL_FECHA, _ = MEDICIONES[-1]
@@ -364,7 +365,7 @@ que más abundan en los expedientes reales.</p>
 
 <h2>Evolución</h2>
 <p>F1 por valor en cada medición, con la misma forma de contar en todas (la línea base se ha vuelto a contar con
-ella). La fila marcada es la medición de este informe; c4 fue la referencia hasta el 18 de noviembre de 2026.</p>
+ella). La fila marcada es la medición de este informe; c8 fue la referencia hasta el 2 de diciembre de 2026, y c4 hasta el 18 de noviembre.</p>
 <div class=tabla><table>
 <thead><tr><th>Medición</th><th>Fecha</th><th>Digital</th><th>Escaneado</th><th>Híbrido</th><th>Media</th><th>Qué cambió</th></tr></thead>
 <tbody>{''.join(filas_ev)}</tbody></table></div>
@@ -415,7 +416,7 @@ Para regenerarlo: <code>python -m evaluation.informe_final</code>.</footer>
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--ref", type=Path, default=RAIZ / "evaluation/reference/c8")
+    ap.add_argument("--ref", type=Path, default=RAIZ / "evaluation/reference/c10")
     ap.add_argument("--salida", type=Path, default=RAIZ / "evaluation/informe_final.html")
     args = ap.parse_args()
     generar(args.ref.resolve(), args.salida)

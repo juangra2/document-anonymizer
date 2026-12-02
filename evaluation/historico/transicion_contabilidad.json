@@ -269,5 +269,60 @@
         "fugas_nuevas_frente_a_c4": 0
       }
     }
+  },
+  "c10_2026_12_02": {
+    "fuente": "evaluation/reference/c10/resultados_{c}.json (exacto), codigo 08ddb3c. Todo lo de c8 y ademas lo del acta de un pleno: copia de DNI pegada tapada entera (zona de lectura mecanica con signos colados por el OCR), imagen pegada con texto por el camino de las imagenes de Word, columnas de persona en tablas, DNI/NIE validos que no se pierden al resolver solapes, domicilio tras verbo de residencia, cargos que no son personas, y el barrido no tacha el codigo postal ni la direccion del contacto institucional (si el telefono del interesado).",
+    "digital": {
+      "documentos": 400,
+      "f1_por_valor": 0.9533,
+      "precision": 0.9226,
+      "recall": 0.9861,
+      "tp_pagina_negra": 0,
+      "sobre_redaccion": 381,
+      "sobre_redaccion_caracteres": 2897,
+      "f1_por_aparicion": 0.9501
+    },
+    "escaneado": {
+      "documentos": 28,
+      "f1_por_valor": 0.9474,
+      "precision": 0.945,
+      "recall": 0.9497,
+      "tp_pagina_negra": 4,
+      "sobre_redaccion": 14,
+      "sobre_redaccion_caracteres": 73,
+      "f1_por_aparicion": 0.9122
+    },
+    "hibrido": {
+      "documentos": 24,
+      "f1_por_valor": 0.9345,
+      "precision": 0.9418,
+      "recall": 0.9272,
+      "tp_pagina_negra": 10,
+      "sobre_redaccion": 20,
+      "sobre_redaccion_caracteres": 197,
+      "f1_por_aparicion": 0.9033
+    },
+    "media_f1_por_valor": 0.9451,
+    "media_f1_por_aparicion": 0.9219,
+    "lectura_de_barras": {
+      "digital": {
+        "tapados": 1527,
+        "fugas": 14,
+        "tapado_pct": 99.1,
+        "fugas_nuevas_frente_a_c8": 0
+      },
+      "escaneado": {
+        "tapados": 310,
+        "fugas": 1,
+        "tapado_pct": 99.7,
+        "fugas_nuevas_frente_a_c8": 0
+      },
+      "hibrido": {
+        "tapados": 467,
+        "fugas": 6,
+        "tapado_pct": 98.7,
+        "fugas_nuevas_frente_a_c8": 0
+      }
+    }
   }
 }

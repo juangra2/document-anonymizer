@@ -493,11 +493,11 @@ Detalle de cómo se cuenta y cómo se mide: [referencia técnica](referencia_tec
 
 ## 10. Métricas
 
-Medición de referencia (**c8**), 18 de noviembre de 2026:
+Medición de referencia (**c10**), 2 de diciembre de 2026:
 
 | Documentos | F1 por valor | Precisión | Recall | F1 por aparición |
 |---|---|---|---|---|
-| Digitales (400) | **0,952** | 0,921 | 0,986 | 0,949 |
+| Digitales (400) | **0,953** | 0,923 | 0,986 | 0,950 |
 | Escaneados (28) | **0,947** | 0,945 | 0,950 | 0,912 |
 | Híbridos (24) | **0,934** | 0,942 | 0,927 | 0,903 |
 | **Media** | **0,945** | | | 0,922 |
@@ -505,23 +505,25 @@ Medición de referencia (**c8**), 18 de noviembre de 2026:
 La media es **aritmética**: cada tipo de documento pesa lo mismo, por la razón de la sección
 anterior.
 
-Frente a c4 (19 de octubre, la referencia anterior), los digitales suben de 0,950 a 0,952: tachan
-33 nombres de más menos (palabras comunes y títulos en mayúsculas que se tomaban por nombres), sin
-perder ninguno. Escaneados e híbridos tienen el mismo F1 por valor. El F1 por aparición de los
-escaneados baja de 0,915 a 0,912 desde el 3 de noviembre: una aparición de un dato pasa de tapada
-entera a tapada en parte.
+Frente a c8 (18 de noviembre, la referencia anterior), los digitales suben de 0,952 a 0,953:
+detectan 4 NIE más (un NIE válido ya no se pierde cuando otra detección lo pisa) y tachan 12
+nombres de más menos (los cargos, como «Teniente de Alcalde», ya no se toman por personas).
+Escaneados e híbridos quedan igual. Frente a c4 (19 de octubre), los digitales tachan 45 nombres
+de más menos. El F1 por aparición de los escaneados baja de 0,915 a 0,912 desde el 3 de noviembre:
+una aparición de un dato pasa de tapada entera a tapada en parte.
 
 Evolución de la media del F1 por valor, desde la primera medición, antes de las mejoras:
 
-| Línea base | c1 | c2 | c3 | c4 | c8 |
-|---|---|---|---|---|---|
-| 0,839 | 0,913 | 0,937 | 0,944 | 0,944 | **0,945** |
+| Línea base | c1 | c2 | c3 | c4 | c8 | c10 |
+|---|---|---|---|---|---|---|
+| 0,839 | 0,913 | 0,937 | 0,944 | 0,944 | 0,945 | **0,945** |
 
 El mayor salto fue el de los documentos híbridos, que al principio se trataban como digitales y
 no se leían sus páginas escaneadas. c4 no buscaba subir la media sino cubrir casos que el corpus no
 tenía (imágenes pegadas, formularios, páginas giradas, dos columnas), sin perder nada. Entre c4 y
 c8 el trabajo fue sobre todo Word, Excel, texto y CSV; en los PDF solo cambió lo que se toma por
-nombre de persona. c4 se conserva como referencia histórica.
+nombre de persona. c10 recoge lo que enseñó el acta de un pleno (copias de DNI e imágenes pegadas,
+tablas de personas, cargos). c4 y c8 quedan en la evolución como referencias históricas.
 
 **Lectura de barras** (porcentaje de datos tapados en el PDF entregado):
 

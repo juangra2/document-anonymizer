@@ -1,13 +1,13 @@
 {
- "fecha": "2026-11-18",
- "codigo": "3dcfe81",
+ "fecha": "2026-12-02",
+ "codigo": "08ddb3c",
  "nota": "tapado_pct = tapados / (tapados + fugas); los no concluyentes (dato que la lectura no encuentra ni en la entrada, o tapado por una página en negro) quedan fuera.  Digital: muestra de 100 documentos (uno de cada cuatro).  Fuera de alcance (LOCATION, defectos del corpus) no cuenta.",
  "corpus": {
   "digital": {
    "documentos": 100,
-   "tapados": 1525,
+   "tapados": 1527,
    "fugas": 14,
-   "no_concluyentes": 118,
+   "no_concluyentes": 116,
    "tapado_pct": 99.1,
    "fugas_detalle": [
     {

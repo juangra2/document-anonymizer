@@ -1,6 +1,6 @@
 {
- "fecha": "2026-11-18",
- "codigo": "3dcfe81",
+ "fecha": "2026-12-02",
+ "codigo": "08ddb3c",
  "casos": {
   "T001": {
    "caso": {
@@ -2171,7 +2171,7 @@
    },
    "digital": {
     "detectado": "no",
-    "legible": "tapado"
+    "legible": "LEGIBLE"
    },
    "escaneado": {
     "detectado": "no",

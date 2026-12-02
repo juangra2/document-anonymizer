@@ -65,6 +65,11 @@ La tabla guarda los dos numeros:
 | escaneado ** | 0.9122 | 0.9474 | 14 (73) |
 | hibrido | 0.9033 | 0.9345 | 20 (197) |
 | media | 0.9215 | 0.9447 | |
+| **c10** (02-12-2026, nueva referencia: c8 y ademas lo del acta de un pleno: copia de DNI pegada, imagen pegada como en Word, columnas de persona, DNI/NIE validos siempre, domicilio tras verbo de residencia, cargos, barrido que respeta el codigo postal del pie institucional) | | | |
+| digital | 0.9501 | 0.9533 | 381 (2897) |
+| escaneado | 0.9122 | 0.9474 | 14 (73) |
+| hibrido | 0.9033 | 0.9345 | 20 (197) |
+| media | 0.9219 | 0.9451 | |
 
 Todas las filas recontadas el 07-10-2026 con el evaluador actual (incluidas las
 exclusiones domicilio_institucional y lugar_infraccion_sin_etiquetar), asi que
