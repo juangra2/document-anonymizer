@@ -210,16 +210,21 @@ def tachar_todas_las_apariciones(doc: fitz.Document, entidades: list[PiiEntity],
         # plano): si el valor no esta en el texto de la pagina, ni se busca.
         texto = _clave_de_busqueda(page.get_text())
         rects: list[fitz.Rect] = []
+        # El codigo postal y los trozos de direccion no se barren donde el filtro
+        # aparto el contacto de la institucion (su pie, su membrete): un vecino
+        # del mismo municipio comparte codigo postal, y el trozo "46999 Vilanova
+        # de l'Horta" de su direccion tocaria el del pie.  Un telefono, un correo
+        # o un DNI si: es el mismo dato, aunque el filtro lo tomara por
+        # institucional ("ante Ajuntament de Sueca. Telefono: ...").
+        protegidos = (institucionales or {}).get(page.number, [])
         for tipo, v in valores:
             trozos = _trozos_de_direccion(v) if tipo == "ADDRESS" else [v]
             for trozo in trozos:
                 if _clave_de_busqueda(trozo.strip(".,;:()")) in texto:
-                    rects.extend(_buscar(page, trozo))
-        # No donde el filtro aparto el contacto de la institucion (su pie, su
-        # membrete): un vecino del mismo municipio comparte codigo postal, y el
-        # trozo "46999 Vilanova de l'Horta" de su direccion tocaria el del pie.
-        protegidos = (institucionales or {}).get(page.number, [])
-        rects = [r for r in rects if not any(r.intersects(p) for p in protegidos)]
+                    encontrados = _buscar(page, trozo)
+                    if tipo in ("ADDRESS", "POSTAL_CODE"):
+                        encontrados = [r for r in encontrados if not any(r.intersects(p) for p in protegidos)]
+                    rects.extend(encontrados)
         # Una sola aplicacion por pagina.  Sin tocar los trazos: la barra negra
         # ya tapa lo que haya debajo, y en una pagina con decenas de miles de
         # trazos recortarlos duplica el coste.

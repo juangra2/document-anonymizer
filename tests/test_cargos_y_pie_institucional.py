@@ -76,3 +76,42 @@ def test_el_pie_del_ayuntamiento_no_se_tacha_por_el_domicilio_de_un_vecino(tmp_p
         assert "46999" in pie and "Vilanova de l" in pie and "961 000 000" in pie, pie
     cuerpo = out[1].get_text(clip=fitz.Rect(0, 90, out[1].rect.width, 200))
     assert "Constitución" not in cuerpo and "Iván Ortega" not in cuerpo
+
+
+# El arreglo del pie dejo de tachar en el barrido todo lo que el filtro aparto
+# por institucional, y un telefono del solicitante tras "ante Ajuntament de
+# Sueca" (que el filtro toma por el del ayuntamiento) se quedo a la vista: antes
+# lo tapaba el barrido, porque el mismo telefono estaba en los datos del
+# solicitante.  El barrido respeta el contacto institucional solo para el codigo
+# postal y los trozos de direccion (un vecino comparte municipio); un telefono,
+# un correo o un DNI detectado como dato personal es el mismo dato en todas partes.
+
+def _solicitud(ruta) -> None:
+    doc = fitz.open()
+    p = doc.new_page()
+    for i, linea in enumerate(["Ajuntament de Sueca", "Oficina Municipal d'Atenció al Ciutadà",
+                               "FORMULARIO DE SOLICITUD", "EXPONE"]):
+        p.insert_text((72, 60 + 14 * i), linea, fontsize=10)
+    cuerpo = [
+        "D./Dña. Laura Pons Ribes, con Documento de identidad 63018472J, nacida el 12/03/1985 y con",
+        "domicilio en C/ de la Mar, 14, 46410 Sueca, presenta la presente solicitud ante Ajuntament de",
+        "Sueca. Correo electrónico: laura.pons@example.com. Teléfono: +34-655-201-847.",
+        "DATOS DEL SOLICITANTE",
+        "Nombre y apellidos:Laura Pons Ribes Documento de identidad:63018472J",
+        "Domicilio:C/ de la Mar, 14, 46410 Sueca Código postal:46410 Municipio:Sueca Contacto",
+        "tel.:+34-655-201-847 Dir. electrónica:laura.pons@example.com Pasaporte:PZ9327808",
+    ]
+    for i, linea in enumerate(cuerpo):
+        p.insert_text((72, 140 + 14 * i), linea, fontsize=9)
+    doc.save(ruta)
+
+
+def test_el_telefono_del_solicitante_se_tapa_aunque_vaya_tras_el_ayuntamiento(tmp_path, analyzer):
+    from app.services.pdf.redactor import redact_pdf_digital
+
+    entrada, salida = tmp_path / "solicitud.pdf", tmp_path / "s.pdf"
+    _solicitud(entrada)
+    redact_pdf_digital(entrada, salida, "t", analyzer, "strict", True)
+    texto = fitz.open(salida)[0].get_text()
+    assert "655-201-847" not in texto and "laura.pons@example.com" not in texto
+    assert "Ajuntament de Sueca" in texto
