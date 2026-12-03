@@ -50,7 +50,7 @@ Unos treinta tipos de dato, agrupados como los ve el usuario en la pantalla:
 | Contacto y dirección | Domicilio, código postal, teléfono, correo, referencia catastral | «C/ de Cuba 14, 3º B, 46006 València» |
 | Empresas y documentos | Empresa privada, CIF, número de expediente y de registro, código de verificación, matrícula, códigos QR y de barras | «Registre d'entrada: 2023/045812» |
 | Fechas | Fecha de nacimiento y cualquier otra fecha | «nacida el 14/03/1981» |
-| Datos técnicos | Dirección web, dirección IP, usuario | «192.168.10.4» |
+| Acceso y datos técnicos | Nombre de usuario, contraseña (también PIN y claves o códigos de acceso), dirección web, dirección IP | «Contraseña: Valencia2024!», «192.168.10.4» |
 | Filas de tabla | Filas enteras de tablas de interesados o de cargos | una fila «expediente – interesado» |
 
 **Todo viene activado**, y el usuario puede desmarcar cualquier tipo antes de procesar un
@@ -69,6 +69,12 @@ queda escrito en el informe.
 - **Instituciones públicas**: su nombre no se tacha, ni su teléfono o dirección en el membrete.
 - **Número de expediente**: se tacha, en todos sus formatos, también el municipal
   («E-03001-2022-000074-00»). Si el usuario lo desmarca, no se tacha ninguno.
+- **Contraseñas**: una contraseña no tiene ningún valor en un documento publicado y da acceso a
+  cosas, así que se tacha por defecto, como todo, y se puede desmarcar, como todo. Como puede ser
+  cualquier cosa, se encuentra por su **etiqueta** («Contraseña:», «Contrasenya:», «PIN:», «Clau
+  d'accés:»), en la misma línea, en la siguiente, bajo su columna o en la frase («su contraseña
+  provisional es…»), nunca por su forma. Al nombre de usuario se le pide además forma de usuario:
+  «Usuario registrado» no es el usuario «registrado».
 - **Pendiente de decisión del ayuntamiento**: **los cargos que firman** (hoy el nombre de un
   secretario o un rector se tacha como el de cualquiera).
 
@@ -320,6 +326,10 @@ contraseña no se guarda nunca, y la recuperación no guarda nada.
 - **Lo que no es texto corrido** de un Word (controles de formulario, formas) lleva el marcador de
   su tipo (`[NOMBRE]`) y las imágenes se tapan: eso no se puede recuperar, y el informe dice
   cuántos datos son.
+- **Las contraseñas no se guardan**: una contraseña, un PIN o una clave de acceso sale como
+  `[CONTRASENA]`, sin número, y no entra en la tabla. Recuperarla no sirve para nada legítimo, y
+  guardarla, aunque sea cifrada, sería hacer otra copia de una credencial. El informe dice cuántas
+  se han suprimido y que no se pueden recuperar.
 
 ### La tabla y la contraseña
 
@@ -489,6 +499,21 @@ verdad recibe quien abre el documento.
 
 Detalle de cómo se cuenta y cómo se mide: [referencia técnica](referencia_tecnica.md#evaluación).
 
+### Usuario y contraseña: su propio banco
+
+El corpus sintético no lleva contraseñas, así que el usuario y la contraseña se miden con un banco
+aparte, con datos inventados: 33 casos en castellano y valenciano (con etiqueta en la misma línea o
+en la siguiente, en la frase, correo como usuario, PIN, códigos de activación) y dos tablas, más las
+trampas que no deben tocarse («Usuario registrado», «la contraseña debe tener 8 caracteres»). Se
+genera en PDF digital, PDF escaneado, Word, texto, Excel y CSV, y se mide leyendo la salida.
+
+Resultado (03-12-2026): **35 de 35 secretos tapados** en PDF digital, escaneado, Word y texto, y
+**10 de 10** en Excel y CSV, sin ninguna fuga. Ninguna palabra de más en digital, Word, texto,
+Excel ni CSV. En el escaneado, cuando el motor de posición no sitúa el valor exacto dentro de la
+línea leída, tapa la línea entera, y con ella la etiqueta o el resto de la frase (30 palabras en
+todo el banco): sobra, pero no se escapa nada. Los tres corpus de PDF, los de Word, Excel, CSV,
+texto, imágenes y seudonimización y la lectura de barras dan lo mismo que la referencia c10.
+
 ---
 
 ## 10. Métricas
@@ -571,7 +596,11 @@ las decisiones técnicas del despliegue, en la [referencia técnica](referencia_
   expedientes reales, sobre todo escaneados de mala calidad, pueden ser peores.
 - **Tipos sin medir.** Algunos tipos se detectan pero no aparecen en los documentos de prueba, así
   que su calidad no está medida: referencia catastral, filas de tabla, número de serie de
-  certificado, tarjeta de crédito, tarjeta sanitaria, póliza, número de registro y usuario.
+  certificado, tarjeta de crédito, tarjeta sanitaria, póliza y número de registro. El usuario y la
+  contraseña se miden aparte, con su banco de pruebas (sección 9).
+- **Contraseñas sin etiqueta.** Una contraseña suelta, sin su etiqueta ni su columna, no se
+  detecta: no hay forma que la distinga de cualquier otra palabra. Y en una frase, una contraseña
+  que es una palabra del diccionario («su contraseña es girasol») tampoco.
 - **Cargos que firman, pendiente de decisión.** Hoy se tachan como cualquier nombre. Si se decide
   dejarlos visibles, tendrá que ser con una regla que distinga cargo de particular, no por la
   posición en la página.

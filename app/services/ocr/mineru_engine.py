@@ -486,6 +486,21 @@ def _parse_html_table_tokens(
     table_width = table_rect.x1 - table_rect.x0
     value_col_x0 = table_rect.x0 + table_width * _VALUE_COL_FRACTION
 
+    # Una tabla con cabecera de usuario o de contraseña ("Nombre y apellidos |
+    # Usuario | Contraseña") conserva sus celdas separadas por tabuladores: el
+    # analizador reconoce la columna (pii/columnas.py).  Unidas como "rotulo:
+    # valor", la fila "Marta Gil Soler: mgil Ribarroja!3" no dice que es cada cosa.
+    from app.services.pii.columnas import columnas_tipadas
+
+    if any(t in ("USER_ID", "PASSWORD") for t in columnas_tipadas(rows[0]).values()):
+        return [
+            OcrToken(text="\t".join(cells), confidence=1.0,
+                     rect=fitz.Rect(table_rect.x0, table_rect.y0 + idx * row_h,
+                                    table_rect.x1, table_rect.y0 + (idx + 1) * row_h),
+                     zone_hint="table")
+            for idx, cells in enumerate(rows) if cells
+        ]
+
     result: list[OcrToken] = []
     for idx, cells in enumerate(rows):
         if not cells:

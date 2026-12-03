@@ -136,6 +136,11 @@ def _avisos(r: ProcessingReport, etiquetas: dict[str, str]) -> list[str]:
             lineas.append(f"{n} {'dato lleva' if n == 1 else 'datos llevan'} el marcador de su tipo y no una "
                           f"etiqueta ({tipos or 'sin tipo'}): estaban en controles, formas o imágenes del "
                           "documento y no se podrán recuperar con la tabla.")
+        elif a.code == "passwords_not_recoverable":
+            n = sum(a.counts.values())
+            lineas.append(f"{n} {'contraseña se ha suprimido' if n == 1 else 'contraseñas se han suprimido'} "
+                          "(también PIN y claves de acceso): salen como [CONTRASENA], no van en la tabla "
+                          "y no se pueden recuperar.")
         elif a.code == "password_without_https":
             lineas.append("La contraseña de la tabla llegó al servicio sin HTTPS: pudo leerse en la "
                           "red. Avise a quien administra el servicio.")

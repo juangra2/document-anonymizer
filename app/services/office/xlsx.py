@@ -101,6 +101,17 @@ CABECERAS: list[tuple[str, list[str]]] = [
     ("ADDRESS", ["domicilio", "direccion", "domicili", "adreca", "direccio"]),
     ("POSTAL_CODE", ["codigo postal", "codi postal", "cp"]),
     ("LICENSE_PLATE", ["matricula"]),
+    # Credenciales: la cabecera ENTERA, no una palabra suelta dentro ("Tipo de
+    # usuario" no es la columna de los usuarios, ni "Clave" la de contraseñas).
+    # Antes que PERSON: "Nombre de usuario" es la de los usuarios.
+    ("PASSWORD", ["contrasena", "contrasenya", "contrasenas", "contrasenyes", "password", "passwd",
+                  "clave de acceso", "clau d acces", "clave provisional", "clau provisional",
+                  "contrasena provisional", "contrasenya provisional", "pin", "codigo pin", "codi pin",
+                  "codigo de acceso", "codi d acces", "codigo de activacion", "codi d activacio"]),
+    ("USER_ID", ["usuario", "usuaria", "usuario a", "usuari", "usuaris", "usuarios", "nombre de usuario",
+                 "nom d usuari", "nom de usuari", "login", "user", "user id", "userid", "username",
+                 "user name", "id usuario", "id de usuario", "identificador de usuario",
+                 "usuario de acceso"]),
     (TEXTO_LIBRE, ["observaciones", "observacions", "comentarios", "comentaris", "notas", "notes",
                    "descripcion", "descripcio", "motivo", "motiu", "asunto", "assumpte", "detalle",
                    "incidencias", "incidencies"]),
@@ -129,9 +140,17 @@ def tipo_por_cabecera(cabecera: str) -> str | None:
     if not n:
         return None
     for tipo, claves in CABECERAS:
+        if tipo in _CABECERA_ENTERA:
+            if n in claves:
+                return tipo
+            continue
         if any(re.search(rf"(?:^| ){re.escape(k)}(?: |$)", n) for k in claves):
             return tipo
     return None
+
+
+#: Tipos cuya cabecera tiene que ser entera (ver CABECERAS).
+_CABECERA_ENTERA = {"PASSWORD", "USER_ID"}
 
 
 def es_cabecera_de_importe(cabecera: str) -> bool:

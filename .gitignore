@@ -107,3 +107,6 @@ evaluation/seudonimo/
 
 # Corpus de CSV y sus salidas: se generan con evaluation/corpus_csv.py
 evaluation/csv/
+
+# Banco de credenciales y sus salidas: se generan con evaluation/corpus_credenciales.py
+evaluation/credenciales/

@@ -44,8 +44,12 @@ NOMBRES = {
     "LICENSE_PLATE": "MATRICULA", "CADASTRAL_REFERENCE": "CATASTRO", "CASE_NUMBER": "EXPEDIENTE",
     "REGISTRY_NUMBER": "REGISTRO", "CSV": "CSV", "CERT_SERIAL": "CERTIFICADO",
     "MEDICAL_ID": "SANITARIO", "POLICY_NUMBER": "POLIZA", "USER_ID": "USUARIO",
-    "IP_ADDRESS": "IP", "URL": "WEB", "QR_CODE": "QR",
+    "IP_ADDRESS": "IP", "URL": "WEB", "QR_CODE": "QR", "PASSWORD": "CONTRASENA",
 }
+#: Tipos que se suprimen sin etiqueta numerada ni entrada en la tabla: no se
+#: pueden recuperar.  Una contraseña no tiene ningun uso legitimo en el documento
+#: y guardarla, aunque cifrada, seria hacer otra copia de una credencial.
+SIN_RECUPERAR = {"PASSWORD"}
 _IDENTIFICADORES = {"ES_DNI", "ES_NIE", "ES_CIF", "ES_NSS", "PASSPORT", "IBAN_CODE", "CREDIT_CARD",
                     "LICENSE_PLATE", "CADASTRAL_REFERENCE", "CSV", "CERT_SERIAL", "MEDICAL_ID",
                     "POLICY_NUMBER", "CASE_NUMBER", "REGISTRY_NUMBER"}
@@ -88,6 +92,8 @@ class Asignador:
         self._contador: dict[str, int] = {}
         self.etiquetas: dict[str, dict] = {}
         self.orden: list[list] = []
+        #: Datos suprimidos sin etiqueta (SIN_RECUPERAR), por tipo.
+        self.suprimidos: dict[str, int] = {}
 
     def _de(self, tipo: str, valor: str) -> tuple[str, int]:
         nombre = nombre_de(tipo)
@@ -105,11 +111,17 @@ class Asignador:
 
     def etiqueta(self, tipo: str, valor: str) -> str:
         """La etiqueta de un valor, sin anotar donde aparece."""
+        if tipo in SIN_RECUPERAR:
+            return f"[{nombre_de(tipo)}]"
         return f"[{self._de(tipo, valor)[0]}]"
 
     def anotar(self, tipo: str, valor: str, reparto: list | None = None) -> str:
         """La etiqueta de la siguiente aparicion del documento, en orden.
-        *reparto*: [[n de caracteres de sintaxis, trozo del valor que seguia], ...]."""
+        *reparto*: [[n de caracteres de sintaxis, trozo del valor que seguia], ...].
+        Una contraseña sale como "[CONTRASENA]", sin numero ni sitio en la tabla."""
+        if tipo in SIN_RECUPERAR:
+            self.suprimidos[tipo] = self.suprimidos.get(tipo, 0) + 1
+            return f"[{nombre_de(tipo)}]"
         etiqueta, variante = self._de(tipo, valor)
         self.orden.append([etiqueta, variante] + ([reparto] if reparto else []))
         return f"[{etiqueta}]"

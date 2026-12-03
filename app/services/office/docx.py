@@ -81,6 +81,7 @@ MARCADORES = {
     "CADASTRAL_REFERENCE": "REFERENCIA CATASTRAL", "CASE_NUMBER": "Nº EXPEDIENTE",
     "REGISTRY_NUMBER": "Nº REGISTRO", "CSV": "CSV", "CERT_SERIAL": "Nº CERTIFICADO",
     "MEDICAL_ID": "Nº SANITARIO", "POLICY_NUMBER": "Nº PÓLIZA", "USER_ID": "USUARIO",
+    "PASSWORD": "CONTRASEÑA",
     "IP_ADDRESS": "IP", "URL": "WEB", "QR_CODE": "CÓDIGO QR",
 }
 OBJETO_ELIMINADO = "[OBJETO ELIMINADO]"
@@ -509,7 +510,7 @@ def _barrido(bloque: Bloque, valores: dict[str, str], spans: list[tuple[int, int
     ocupado = [(a, b) for a, b, _ in spans]
     nuevos = []
     for valor, tipo in valores.items():
-        if not se_barre(valor):
+        if not se_barre(valor, tipo):
             continue
         for m in apariciones(valor, bloque.texto):
             if any(m.start() < b and m.end() > a for a, b in ocupado):

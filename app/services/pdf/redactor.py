@@ -37,7 +37,7 @@ from app.services.pdf.extractor import extract_page_text, rects_for_span
 from app.services.pdf.inspector import inspect_pdf_for_phase1, pagina_necesita_ocr
 from app.services.pdf.full_redaction import classify_pages
 from app.services.pdf.imagenes_pegadas import procesador_de_imagenes, revisar_imagenes
-from app.services.pdf.tablas import celdas_de_persona_en_pagina
+from app.services.pdf.tablas import celdas_tipadas_en_pagina
 from app.services.pdf.limpieza import integrar_anotaciones, limpiar_para_entregar
 from app.services.pdf.plan_pages import is_plan_page, redact_plan_page
 from app.services.pii.analyzer import PiiAnalyzer
@@ -197,6 +197,8 @@ def tachar_todas_las_apariciones(doc: fitz.Document, entidades: list[PiiEntity],
             v = _nombre_sin_cola(v)
             if len(v.split()) < 2 or not _tiene_forma_de_nombre(v):
                 continue          # un nombre suelto cazaria a cualquier otro
+        if e.entity_type in ("USER_ID", "PASSWORD") and v.isalpha():
+            continue              # "girasol" cazaria la misma palabra en una frase
         if len(v) >= _MIN_VALOR_BARRIDO and any(c.isalnum() for c in v):
             valores.add((e.entity_type, v))
     if not valores:
@@ -442,13 +444,13 @@ def _redact_pdf_digital(
                     page.add_redact_annot(rect, fill=(0, 0, 0))
 
                 # Tablas: la celda bajo una cabecera de persona es un nombre,
-                # este o no en el padron, como en un Word (ver pdf/tablas.py).
-                if "PERSON" not in analyzer.disabled_types:
-                    for entidad, rects in celdas_de_persona_en_pagina(page):
-                        for rect in rects:
-                            page.add_redact_annot(rect, fill=(0, 0, 0))
-                        redacted_count += len(rects)
-                        all_entities.append(entidad)
+                # este o no en el padron, como en un Word; y bajo "Usuario" o
+                # "Contraseña", el usuario o la contraseña (ver pdf/tablas.py).
+                for entidad, rects in celdas_tipadas_en_pagina(page, analyzer.disabled_types):
+                    for rect in rects:
+                        page.add_redact_annot(rect, fill=(0, 0, 0))
+                    redacted_count += len(rects)
+                    all_entities.append(entidad)
 
                 # Imagenes pegadas: se leen recortadas y se tachan aqui, en la
                 # pagina digital (ver imagenes_pegadas.py).  La pagina que va

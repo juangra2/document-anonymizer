@@ -30,7 +30,7 @@ El detalle para quien mantenga el código. La idea de cada parte —qué hace y 
 
 ## Catálogo de tipos y reglas
 
-31 tipos: 30 de texto más los códigos QR y de barras. `GET /entity-types` devuelve el catálogo
+32 tipos: 31 de texto más los códigos QR y de barras. `GET /entity-types` devuelve el catálogo
 (`app/services/pii/entity_catalog.py`) con nombre legible, descripción y `default_enabled`. La
 agrupación de la interfaz está en `app/web/js/categorias.js`; un tipo sin grupo cae en «Otros».
 
@@ -65,7 +65,8 @@ agrupación de la interfaz está en `app/web/js/categorias.js`; un tipo sin grup
 | `DATE_TIME` | Cualquier otra fecha, incluidas las de registro y firma |
 | `URL` | Enlaces y direcciones web |
 | `IP_ADDRESS` | Direcciones IPv4 |
-| `USER_ID` | Nombres de usuario e identificadores internos |
+| `USER_ID` | Nombres de usuario de acceso, tras su etiqueta, en su columna o en la frase; el valor tiene que tener forma de usuario |
+| `PASSWORD` | Contraseñas, PIN y claves o códigos de acceso o activación, siempre por su etiqueta o su columna. Al seudonimizar se suprimen sin poder recuperarse |
 | `CASE_TABLE_ROW` | Filas de tabla que combinan expediente e interesado |
 | `ROLE_TABLE_ROW` | Filas de tabla que asocian un cargo con una persona |
 
@@ -124,7 +125,30 @@ resolver solapes, para que un tipo apagado no oculte ni sustituya a otro activo.
   (IBAN)», «Importe»): en un formulario vertical («Nombre ⇥ Teresa…») la celda de al lado es el
   valor. En Word y Markdown las filas son líneas con las celdas separadas por tabuladores; en un PDF
   digital las columnas se rehacen por la posición de las palabras, y la tabla acaba en una línea
-  que cruza los bordes de las columnas o tras un hueco de más de dos filas y media.
+  que cruza los bordes de las columnas o tras un hueco de más de dos filas y media. Lo mismo con
+  las columnas de usuario y de contraseña («Usuario», «Usuari», «Login», «Contraseña»,
+  «Contrasenya», «PIN»), con la cabecera entera: «Tipo de usuario» no es una de ellas. En el
+  escaneado, una tabla de MinerU con una de esas cabeceras conserva las celdas separadas por
+  tabuladores (las de rótulo y valor siguen saliendo como «rótulo: valor»), y como cada fila puede
+  caer en su zona, la cabecera se busca en el texto de la página.
+- **Usuario y contraseña** (`pii/credenciales.py`): una contraseña puede ser cualquier cosa, así
+  que la encuentra su etiqueta, nunca su forma: «Contraseña», «Contrasenya», «Password», «Clave de
+  acceso», «Clau d'accés», «Clave provisional», «PIN», «Codi PIN», «Código de activación»… (el PIN
+  va dentro del tipo `PASSWORD` y pide de 4 a 8 cifras). El usuario: «Usuario», «Usuari», «Nombre
+  de usuario», «Nom d'usuari», «Login», «User ID». El valor va en la misma línea tras los dos puntos
+  (también dos en una línea: «Usuario: x  Contraseña: y»), en la línea siguiente si la etiqueta va
+  sola, en su columna, o en la frase: «su usuario es X», «con el usuario X», «amb l'usuari X», «su
+  contraseña provisional X», «el seu usuari és X». No es un valor: lo que va entre paréntesis o
+  corchetes («(la que usted elija)», o un marcador ya puesto), una palabra común, una palabra del
+  diccionario (vocabulario del modelo de spaCy) si la etiqueta no abre la línea («Cambio de
+  contraseña: obligatorio», «Tipo de usuario: administrador») y, en la frase, una palabra del
+  diccionario o, sin el verbo, un valor sin cifras ni símbolos («el usuario registrado»). «Clave»
+  sola no es una etiqueta: «Clave: 3», «palabra clave» y «clave catastral» no se tocan. El usuario
+  tiene que tener forma de usuario (una palabra sin tildes de letras, cifras, punto, guion, guion
+  bajo o arroba, o un correo); «Usuario: Marta Gil Soler» es una persona y se tacha como tal. Se
+  buscan en todas las zonas, cabecera y pie incluidos; si la etiqueta y el valor caen en zonas
+  distintas, se detecta en el texto de la página. Una «persona» que lleva una palabra de etiqueta
+  («Clau d'accés», «Usuari Contrasenya» en una cabecera) se descarta.
 - **DNI y NIE válidos**: un DNI o NIE con letra de control válida no se pierde al resolver solapes
   (`_con_documentos_validos`): si no queda dentro de otra entidad, vuelve, y lo que lo pisa se recorta.
 - **Domicilio tras un verbo de residencia**: «reside en C/ dels Tarongers, 3, bajo», «amb domicili
@@ -149,7 +173,9 @@ resolver solapes, para que un tipo apagado no oculte ni sustituya a otro activo.
 - **Barrido**: en el camino digital, un dato detectado se tacha en **todas** sus apariciones del
   documento, también donde no se detectó por sí solo (trozos de direcciones partidas, el nombre sin
   la etiqueta). No tacha donde el filtro institucional apartó un contacto de la institución (su
-  pie, su membrete): un vecino del mismo municipio comparte código postal y municipio.
+  pie, su membrete): un vecino del mismo municipio comparte código postal y municipio. Un usuario
+  o una contraseña de solo letras («girasol») no se barre, ni en un PDF ni en un Word: cazaría la
+  misma palabra en una frase.
 
 ---
 
@@ -283,7 +309,9 @@ marcador del tipo, como en Word; no se borran columnas.
   correos, IBAN, teléfonos (también guardados como número) o nombres del padrón. Las fechas solo por
   la cabecera. Texto libre (observaciones, descripción, motivo… o valores largos con espacios): se
   analiza celda a celda y solo se sustituye el dato; lo mismo cualquier celda de texto suelta de 25
-  caracteres o más.
+  caracteres o más. Las columnas de usuario y de contraseña («Usuario», «Usuari», «Login»,
+  «Contraseña», «Contrasenya», «PIN»…) se reconocen solo con la cabecera entera: «Tipo de usuario» o
+  «Clave» no lo son. Lo mismo en un CSV.
 - **Más formas de una columna personal**: abreviaturas y sinónimos de cabecera («Nº documento»,
   «D.N.I.», «F. Nac.»); teléfonos guardados como número con el 34 delante; la cuenta repartida en
   columnas (país, entidad, oficina, DC y cuenta son un solo dato: hace falta la columna de la cuenta
@@ -426,6 +454,12 @@ rutas responden 403 `pseudonymization_disabled`, y la página no enseña ni la o
   `resolved`, `altered` (formas alteradas que se han resuelto, para revisar), `unresolved`
   (etiquetas que no están en la tabla: se dejan como están) y `unused`; nunca valores fuera del
   texto reconstruido.
+- **Contraseñas** (03-12): una contraseña, un PIN o una clave de acceso sale como
+  `[CONTRASENA]`, sin número y sin entrada en la tabla (`etiquetas.SIN_RECUPERAR`): no se puede
+  recuperar, y la reconstrucción la deja tal cual. Recuperarla no tiene ningún uso legítimo, y
+  guardarla, aunque sea cifrada, sería hacer otra copia de una credencial. El informe lo cuenta
+  (`pseudonym_passwords_removed`) y lo avisa (`passwords_not_recoverable`, con `counts`), en la
+  pantalla y en el informe en PDF.
 - **Pendiente** (decidido el 12-11): unir «Sra. López» con «María López Pérez» cuando no haya
   duda, seudonimizar Excel y CSV, y «PDF a texto seudonimizado».
 
@@ -913,6 +947,15 @@ concluyente (no se encuentra ni en la entrada, o está bajo una página en negro
   [Documentos reales de prueba](#documentos-reales-de-prueba)) y su test se salta sin ellos.
 - **Banco de teléfonos y direcciones** (`scripts/banco_contacto.py --medir`): 107 formatos reales y
   23 trampas, en digital y escaneado.
+- **Banco de credenciales** (`evaluation/corpus_credenciales.py`, `python -m
+  evaluation.lectura_credenciales [--sin-escaneado]`): 33 casos de usuario, contraseña y PIN en
+  castellano y valenciano (E01–E15, V01–V08, trampas T01–T10) y dos tablas, generados en PDF digital,
+  PDF escaneado a 200 ppp, Word, texto, Excel y CSV en `evaluation/credenciales/corpus/` (fuera del
+  repositorio, se regenera). En PDF mide por píxeles (el valor está tapado si su caja queda oscura
+  al 80 %); en los demás, por el texto de salida. Resultado del 03-12-2026: 35/35 tapados en
+  digital, escaneado, Word y texto, 10/10 en Excel y CSV, 0 fugas; 0 palabras de más salvo en el
+  escaneado (30), donde `scanned_redactor._entity_rects_via_easy` tapa la línea de EasyOCR entera
+  cuando no sitúa el valor dentro de ella.
 
 ---
 

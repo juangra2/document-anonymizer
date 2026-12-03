@@ -52,9 +52,9 @@ export const GRUPOS = [
   },
   {
     id: "tecnicos",
-    nombre: "Datos técnicos",
-    resumen: "Dirección web, IP, usuario",
-    tipos: ["URL", "IP_ADDRESS", "USER_ID"],
+    nombre: "Acceso y datos técnicos",
+    resumen: "Usuario, contraseña, dirección web, IP",
+    tipos: ["USER_ID", "PASSWORD", "URL", "IP_ADDRESS"],
   },
   {
     id: "tablas",

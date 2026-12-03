@@ -95,8 +95,13 @@ _CATALOG: tuple[EntityTypeInfo, ...] = (
                    "Número de historia clínica o tarjeta sanitaria."),
     EntityTypeInfo("POLICY_NUMBER", "Número de póliza",
                    "Número de póliza de seguro."),
-    EntityTypeInfo("USER_ID", "Identificador de usuario",
-                   "Nombres de usuario y identificadores internos."),
+    EntityTypeInfo("USER_ID", "Nombre de usuario",
+                   "Nombres de usuario de acceso, con su etiqueta («Usuario:», «Usuari:», "
+                   "«Login:»), en su columna de una tabla o en la frase («su usuario es…»)."),
+    EntityTypeInfo("PASSWORD", "Contraseña o clave de acceso",
+                   "Contraseñas, PIN y claves o códigos de acceso o activación, siempre por su "
+                   "etiqueta («Contraseña:», «Contrasenya:», «PIN:», «Clau d'accés:») o su "
+                   "columna. Al seudonimizar se suprimen y no se pueden recuperar."),
     EntityTypeInfo("IP_ADDRESS", "Dirección IP",
                    "Direcciones IP registradas en el documento."),
     EntityTypeInfo("URL", "Dirección web",

@@ -31,6 +31,9 @@ PASSWORD_WITHOUT_HTTPS = "password_without_https"
 # Seudonimizar: datos que llevan el marcador de su tipo y no una etiqueta
 # (controles, formas, imagenes de un Word): no se podran recuperar.
 PSEUDONYM_UNRECOVERABLE = "pseudonym_unrecoverable"
+# Seudonimizar: las contraseñas se suprimen ("[CONTRASENA]") y no van en la
+# tabla: no se pueden recuperar.
+PASSWORDS_NOT_RECOVERABLE = "passwords_not_recoverable"
 # Motivos de revision manual (`ProcessingReport.manual_review_reasons`).  Los
 # que coinciden con un codigo de aviso (pages_not_verified,
 # safety_net_still_readable) los explica ese aviso; el resto, la nota generica.
@@ -46,7 +49,8 @@ CODED_WARNING_CODES = (PLAN_TITLEBLOCK_ONLY_VERIFIED, PAGES_NOT_VERIFIED,
                        SAFETY_NET_ACTED, SAFETY_NET_STILL_READABLE,
                        CONTENT_NOT_REVIEWED, DIGITAL_SIGNATURE_INVALIDATED,
                        FORMAT_WITHOUT_METADATA, TEXT_ENCODING_UNCERTAIN,
-                       PSEUDONYMIZED_NOT_ANONYMOUS, PASSWORD_WITHOUT_HTTPS, PSEUDONYM_UNRECOVERABLE)
+                       PSEUDONYMIZED_NOT_ANONYMOUS, PASSWORD_WITHOUT_HTTPS, PSEUDONYM_UNRECOVERABLE,
+                       PASSWORDS_NOT_RECOVERABLE)
 
 
 class CodedWarning(BaseModel):
@@ -289,6 +293,12 @@ class ProcessingReport(BaseModel):
         description="Seudonimizar: datos, por tipo, que no llevan etiqueta sino el marcador de su "
                     "tipo (texto de controles y formas de un Word) o se taparon en una imagen: "
                     "no se pueden recuperar con la tabla.",
+    )
+    pseudonym_passwords_removed: int = Field(
+        default=0,
+        description="Seudonimizar: contraseñas (y PIN y claves de acceso) suprimidas como "
+                    "`[CONTRASENA]`, sin etiqueta numerada ni entrada en la tabla: no se pueden "
+                    "recuperar.",
     )
     text_encoding: str | None = Field(
         default=None,

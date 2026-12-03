@@ -295,6 +295,10 @@ export const TEXTOS = {
       `${cuantos} ${cuantos === 1 ? "dato lleva" : "datos llevan"} el marcador de su tipo y no una ` +
       `etiqueta (${tipos.join(", ").toLowerCase() || "sin tipo"}): estaban en controles, formas o ` +
       `imágenes del documento y no se podrán recuperar con la tabla.`,
+    passwords_not_recoverable: ({ cuantos }) =>
+      `${cuantos} ${cuantos === 1 ? "contraseña se ha suprimido" : "contraseñas se han suprimido"} ` +
+      "(también PIN y claves de acceso): salen como [CONTRASENA], no van en la tabla y no se " +
+      "pueden recuperar.",
     password_without_https: () =>
       "La contraseña ha viajado sin cifrar (el servicio no usa HTTPS). Avisa a quien lo administra.",
     format_without_metadata: () =>

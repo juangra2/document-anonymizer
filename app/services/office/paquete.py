@@ -301,13 +301,16 @@ def apariciones(valor: str, texto: str):
             yield m
 
 
-def se_barre(valor: str) -> bool:
+def se_barre(valor: str, tipo: str | None = None) -> bool:
     """Si un dato detectado se busca en todo el documento.  No, si es una sola
     palabra comun: "para" tomado por un nombre se quedaria en cada frase.  Un
-    nombre de una palabra ("María") si se barre."""
+    nombre de una palabra ("María") si se barre.  Un usuario o una contraseña
+    de solo letras ("girasol") tampoco: cazaria la misma palabra en una frase."""
     from app.services.pii.analyzer import es_palabra_comun
 
     palabras = valor.split()
+    if tipo in ("USER_ID", "PASSWORD") and valor.strip().isalpha():
+        return False
     return not (len(palabras) == 1 and es_palabra_comun(palabras[0]))
 
 

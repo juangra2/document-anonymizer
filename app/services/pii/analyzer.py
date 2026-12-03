@@ -27,7 +27,7 @@ from app.services.pii.institution_filter import PUBLIC_INSTITUTION_RE as _PUBLIC
 from presidio_analyzer import AnalyzerEngine, RecognizerRegistry
 from presidio_analyzer.nlp_engine import NlpEngineProvider
 
-from app.services.pii import gazetteer
+from app.services.pii import credenciales, gazetteer
 from app.services.pii.models import PiiEntity
 from app.services.pii.recognizers_es import build_spanish_pattern_recognizers
 from app.services.pii.validators_es import DNI_LETTERS, is_valid_spanish_iban
@@ -155,10 +155,8 @@ LABELED_FIELD_PATTERNS: list[tuple[str, str]] = [
         "CREDIT_CARD",
         r"(?im)^[^\S\r\n]*(?:tarjeta(?:[^\S\r\n]+bancaria)?(?:[^\S\r\n]+de[^\S\r\n]+prueba)?|tarjeta[^\S\r\n]+de[^\S\r\n]+prueba)[^\S\r\n]*:[^\S\r\n]*(?P<value>[^\r\n]+?)[^\S\r\n]*$",
     ),
-    (
-        "USER_ID",
-        r"(?im)^[^\S\r\n]*(?:usuario(?:[^\S\r\n]+interno)?|user[^\S\r\n]+id|identificador[^\S\r\n]+usuario)[^\S\r\n]*:[^\S\r\n]*(?P<value>[^\r\n]+?)[^\S\r\n]*$",
-    ),
+    # USER_ID: el usuario y la contraseña van por su detector (pii/credenciales.py),
+    # que exige forma de usuario al valor.
     (
         "IP_ADDRESS",
         r"(?im)^[^\S\r\n]*(?:ip(?:[^\S\r\n]+(?:de[^\S\r\n]+)?[uú]ltima[^\S\r\n]+conexi[oó]n)?|ip[^\S\r\n]+reservada(?:[^\S\r\n]+para[^\S\r\n]+documentaci[oó]n)?)[^\S\r\n]*:[^\S\r\n]*(?P<value>\d{1,3}(?:\.\d{1,3}){3}[^\r\n]*?)[^\S\r\n]*$",
@@ -382,10 +380,9 @@ NO_COLON_FIELD_PATTERNS: list[tuple[str, str]] = [
         "CREDIT_CARD",
         r"(?im)^[^\S\r\n]*(?:tarjeta(?:[^\S\r\n]+bancaria)?(?:[^\S\r\n]+de[^\S\r\n]+prueba)?|tarjeta[^\S\r\n]+de[^\S\r\n]+prueba)[^\S\r\n]+(?P<value>[^\r\n]+?)[^\S\r\n]*$",
     ),
-    (
-        "USER_ID",
-        r"(?im)^[^\S\r\n]*(?:usuario(?:[^\S\r\n]+interno)?|usuario)[^\S\r\n]+(?P<value>[^\r\n]+?)[^\S\r\n]*$",
-    ),
+    # "Usuario <lo que siga>" sin dos puntos se comia frases enteras ("Usuario
+    # registrado", "usuario deberá cambiar la contraseña..." en la segunda pasada
+    # del escaneado): el usuario va por pii/credenciales.py.
     (
         "IP_ADDRESS",
         r"(?im)^[^\S\r\n]*(?:ip(?:[^\S\r\n]+(?:de[^\S\r\n]+)?[uú]ltima[^\S\r\n]+conexi[oó]n)?|ip[^\S\r\n]+reservada(?:[^\S\r\n]+para[^\S\r\n]+documentaci[oó]n)?)[^\S\r\n]+(?P<value>\d{1,3}(?:\.\d{1,3}){3})[^\S\r\n]*$",
@@ -1111,6 +1108,8 @@ _PUBLIC_UNIT_RE = re.compile(
 
 SOURCE_PRIORITY = {
     "labeled_field": 5,
+    # Usuario y contraseña tras su etiqueta (pii/credenciales.py).
+    "credencial": 5,
     "no_colon_labeled_field": 4,
     # Valor tras su etiqueta de formulario (registro, recibo, lugar de nacimiento).
     "form_label": 4,
@@ -1609,6 +1608,11 @@ def _no_es_lo_que_parece(e: PiiEntity, text: str) -> bool:
     if e.entity_type == "PERSON":
         if e.source != "person_filename" and _IDENTIFICADOR_RE.search(valor):
             return True
+        # Una etiqueta de credenciales no es una persona: "Clau d'accés",
+        # "Usuari Contrasenya" en la cabecera de una tabla.
+        if any(gazetteer.normalize(p) in credenciales.PALABRAS_DE_ETIQUETA
+               for p in re.split(r"[\s'’]+", valor)):
+            return True
         return (len(valor.split()) == 1 and es_palabra_comun(valor)
                 and e.source not in _FUENTES_CON_ROTULO and not presentado_como_persona(text, e.start))
     if e.entity_type == "CASE_NUMBER":
@@ -1645,6 +1649,16 @@ class PiiAnalyzer:
         # analizador — redactor digital, escaneado, cajetin de planos y la
         # verificacion posterior — respetan la eleccion sin tocar sus firmas.
         self.disabled_types: frozenset[str] = disabled_types or frozenset()
+
+    def _en_diccionario(self, palabra: str) -> bool:
+        """Si una palabra suelta es del diccionario (tiene vector en el modelo de
+        spaCy): "registrado" o "administrador" lo son; "jgarcia" no."""
+        try:
+            self._ensure_engine()
+            nlp = self._engine.nlp_engine.nlp["es"]
+            return bool(nlp.vocab.has_vector(palabra.lower()))
+        except Exception:                       # otro motor NER: sin diccionario
+            return False
 
     def with_disabled_types(self, disabled_types) -> "PiiAnalyzer":
         """Clon ligero para una peticion: comparte el motor NER ya cargado."""
@@ -1765,6 +1779,9 @@ class PiiAnalyzer:
 
         entities.extend(self._detect_labeled_fields(text, mode=mode))
         entities.extend(self._detect_no_colon_labeled_fields(text, mode=mode))
+        # Usuario y contraseña: por su etiqueta, en prosa y bajo su columna.
+        entities.extend(credenciales.detectar_en(text, context_text, self._en_diccionario))
+        entities.extend(credenciales.celdas_de_credenciales(text, context_text))
         entities.extend(self._detect_case_table_rows(text))
         entities.extend(self._detect_role_table_rows(text))
         entities.extend(self._detect_address_gazetteer(text))

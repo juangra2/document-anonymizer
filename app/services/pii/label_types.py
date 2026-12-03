@@ -40,7 +40,9 @@ _RULES: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
         ("EMAIL_ADDRESS", r"e-?mail|correo|correu|electronica\b"),
         ("PHONE_NUMBER", r"telefon|\bmovil\b|\bmobil\b|\btelf\b"),
         ("CREDIT_CARD", r"tarjeta|targeta"),
-        ("USER_ID", r"usuario|usuari|user id"),
+        ("PASSWORD", r"contrasen|password|clave de acceso|clau d.?acces|clave provisional|"
+                     r"clau provisional|\bpin\b|codigo de (?:acceso|activacion)|codi d.?(?:acces|activacio)"),
+        ("USER_ID", r"usuario|usuari|user id|\blogin\b|username"),
         ("IP_ADDRESS", r"\bip\b"),
         ("MEDICAL_ID", r"paciente id|identificador (?:medico|sanitari)|\bsip\b"),
         ("POLICY_NUMBER", r"poliza|polissa|seguro medico"),

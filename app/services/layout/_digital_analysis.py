@@ -16,6 +16,7 @@ from app.services.layout.value_split import (
     median_word_height,
     split_labeled_row,
 )
+from app.services.pii.columnas import columnas_tipadas
 from app.services.pii.label_types import label_entity_type
 from app.services.pdf.table_layout import (
     find_label_length_at_row_start,
@@ -152,6 +153,11 @@ def _collect_field_value_rows(
             continue
 
         if not _has_table_like_gap(label_words, value_words):
+            continue
+
+        # La fila de cabeceras de una tabla ("Nom i cognoms | Usuari |
+        # Contrasenya") no es un rotulo con su valor: se tachaban las cabeceras.
+        if columnas_tipadas([_cell_text(c) for c in _split_row_into_visual_cells(row)]):
             continue
 
         layout_zone_rects.append(_rect_for_words(row, padding=1.2))
@@ -323,6 +329,11 @@ def _rows_belonging_to_header_table(
         if _is_table_stop_row(_row_text(row)):
             break
         if vertical_gap > max(22.0, header_height * 2.4):
+            break
+        # La cabecera de la tabla siguiente no es una fila de esta: se tachaba
+        # ("Nom i cognoms | Usuari | Contrasenya" tras otra tabla de altas).
+        celdas = _split_row_into_visual_cells(row)
+        if _is_sensitive_multicolumn_header(celdas) or columnas_tipadas([_cell_text(c) for c in celdas]):
             break
 
         row_rect = _rect_for_words(row, padding=0)

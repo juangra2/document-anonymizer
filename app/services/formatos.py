@@ -162,6 +162,7 @@ def procesar(formato: str, tratamiento: str, entrada: Path, salida: Path, job_id
         if asignador is not None:
             from app.schemas.report import (
                 PASSWORD_WITHOUT_HTTPS,
+                PASSWORDS_NOT_RECOVERABLE,
                 PSEUDONYM_UNRECOVERABLE,
                 PSEUDONYMIZED_NOT_ANONYMOUS,
                 CodedWarning,
@@ -179,6 +180,15 @@ def procesar(formato: str, tratamiento: str, entrada: Path, salida: Path, job_id
                     "label (content controls, shapes, images): they cannot be restored with the table.")
                 informe.coded_warnings.append(CodedWarning(code=PSEUDONYM_UNRECOVERABLE,
                                                            types=sorted(perdidos), counts=dict(perdidos)))
+            suprimidas = sum(asignador.suprimidos.values())
+            if suprimidas:
+                informe.pseudonym_passwords_removed = suprimidas
+                informe.warnings.append(
+                    f"{suprimidas} passwords were removed as [CONTRASENA]: they are not in the table "
+                    "and cannot be restored.")
+                informe.coded_warnings.append(CodedWarning(
+                    code=PASSWORDS_NOT_RECOVERABLE, types=sorted(asignador.suprimidos),
+                    counts=dict(asignador.suprimidos)))
             if sin_https:
                 informe.warnings.append("The table password was sent without HTTPS.")
                 informe.coded_warnings.append(CodedWarning(code=PASSWORD_WITHOUT_HTTPS))

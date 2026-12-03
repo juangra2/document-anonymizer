@@ -33,6 +33,9 @@ ALL_PII_TYPES: list[str] = [
     "PASSPORT",
     "CREDIT_CARD",
     "USER_ID",
+    # Contraseñas, PIN y claves o codigos de acceso: siempre por su etiqueta
+    # (pii/credenciales.py).
+    "PASSWORD",
     "IP_ADDRESS",
     "MEDICAL_ID",
     "POLICY_NUMBER",
@@ -106,6 +109,8 @@ _REDACT_ZONE = ZoneDetectorConfig(entity_types=None, apply_layout_analysis=False
 # en los dos caminos: aparta el contacto de la institucion y deja el resto.
 # Ver tests/test_contacto_en_cabecera.py.
 _CONTACTO = ["PHONE_NUMBER", "ADDRESS", "POSTAL_CODE"]
+# Usuario y contraseña: en cualquier zona, cabecera y pie incluidos.
+_CREDENCIALES = ["USER_ID", "PASSWORD"]
 
 _HEADER_CONFIG = ZoneDetectorConfig(
     entity_types=[
@@ -135,6 +140,8 @@ _HEADER_CONFIG = ZoneDetectorConfig(
         # Importes: el "LIQUIDO A PERCIBIR" de una nomina puede caer arriba de la
         # pagina siguiente.  El detector de importes sigue exigiendo su etiqueta.
         "MONEY",
+        # Credenciales: nunca son de la institucion, y exigen su etiqueta.
+        *_CREDENCIALES,
     ],
     apply_layout_analysis=False,
 )
@@ -159,7 +166,7 @@ _FOOTER_CONFIG = ZoneDetectorConfig(
                   "IBAN_CODE", "DATE_TIME", "DATE_OF_BIRTH", *_CONTACTO,
                   "IP_ADDRESS", "ES_DNI", "ES_NIE", "PASSPORT", "PERSON",
                   # "TOTAL DEDUCCIONES 746,01" de una nomina caia en el pie.
-                  "MONEY"],
+                  "MONEY", *_CREDENCIALES],
     apply_layout_analysis=False,
 )
 
@@ -174,6 +181,7 @@ _MARGINALIA_CONFIG = ZoneDetectorConfig(
         # Toda fecha se anonimiza, tambien en anotaciones marginales.
         "DATE_TIME",
         "DATE_OF_BIRTH",
+        *_CREDENCIALES,
     ],
     apply_layout_analysis=False,
 )
