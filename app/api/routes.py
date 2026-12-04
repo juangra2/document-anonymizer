@@ -208,6 +208,12 @@ async def anonymize(
         "text/csv",
         "application/csv",
         "text/comma-separated-values",
+        "application/json",
+        "text/json",
+        "application/x-ndjson",
+        "application/jsonl",
+        "application/x-jsonlines",
+        "application/ndjson",
         "",
         None,
     }

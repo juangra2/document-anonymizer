@@ -428,6 +428,116 @@ def flujo_csv(p, pagina, tmp: Path) -> None:
                 "en su codificacion y con sus saltos: la cabecera se queda y cada celda lleva su marcador")
 
 
+def flujo_json(p, pagina, tmp: Path) -> None:
+    print("\n1j) Un JSON sale JSON: mismas claves, los datos por su marcador; roto, dice donde")
+    import json as _json
+    import re as _re
+    from evaluation.corpus_word import PERSONAS
+
+    persona = PERSONAS[0]
+    abrir(pagina)
+    ficha = {"expediente": "2025/URB-0412", "tramite": "Licencia de obra menor",
+             "solicitante": {"nombre": persona["nombre"], "dni": persona["dni"], "telefono": 676410293},
+             "importe": 120.5, "pagado": True}
+    original = _json.dumps(ficha, ensure_ascii=False, indent=2) + "\n"
+    (tmp / "ficha.json").write_text(original, encoding="utf-8")
+    registros = "".join(_json.dumps({"nombre": q["nombre"], "dni": q["dni"], "distrito": "Russafa"},
+                                    ensure_ascii=False) + "\n" for q in PERSONAS[:3])
+    (tmp / "registros.jsonl").write_text(registros, encoding="utf-8")
+    pagina.set_input_files("#ficheros", [str(tmp / "ficha.json"), str(tmp / "registros.jsonl")])
+    icono = pagina.locator(".ficha:has-text('ficha.json') svg")
+    p.comprobar("JSON" in (icono.text_content() or "") and "#7A5300" in icono.inner_html(),
+                "el icono del JSON dice JSON")
+    pagina.click("#anonimizar")
+    ok = all(esperar_texto(pagina, f".doc:has-text('{n}') .st", "Terminado", ms=180000)
+             for n in ("ficha.json", "registros.jsonl"))
+    p.comprobar(ok, "el JSON y el JSON Lines terminan")
+    with pagina.expect_download(timeout=30000) as descarga:
+        pagina.click(".doc:has-text('ficha.json') a.btn.primary")
+    p.comprobar(descarga.value.suggested_filename == "ficha_anonimizado.json", "se descarga como .json con su nombre")
+    salida = tmp / "ficha_salida.json"
+    descarga.value.save_as(salida)
+    leido = salida.read_text(encoding="utf-8")
+    try:
+        datos = _json.loads(leido)
+    except ValueError:
+        datos = None
+    p.comprobar(datos is not None and list(datos) == list(ficha)
+                and list(datos["solicitante"]) == list(ficha["solicitante"]),
+                "sale un JSON valido con las mismas claves en el mismo orden")
+    p.comprobar(datos is not None and datos["solicitante"] == {"nombre": "[NOMBRE]", "dni": "[DNI]",
+                                                               "telefono": "[TELÉFONO]"}
+                and persona["dni"] not in leido and "676410293" not in leido,
+                "nombre, DNI y telefono (que era un numero) llevan su marcador")
+    p.comprobar(datos is not None and datos["expediente"] == "[Nº EXPEDIENTE]" and datos["importe"] == 120.5
+                and datos["pagado"] is True and datos["tramite"] == ficha["tramite"],
+                "el expediente lleva su marcador (va marcado por defecto); lo demas sigue igual, numeros incluidos")
+    with pagina.expect_download(timeout=30000) as descarga:
+        pagina.click(".doc:has-text('registros.jsonl') a.btn.primary")
+    salida = tmp / "registros_salida.jsonl"
+    descarga.value.save_as(salida)
+    lineas = salida.read_text(encoding="utf-8").splitlines()
+    p.comprobar(descarga.value.suggested_filename == "registros_anonimizado.jsonl" and len(lineas) == 3
+                and all(_json.loads(x) == {"nombre": "[NOMBRE]", "dni": "[DNI]", "distrito": "Russafa"}
+                        for x in lineas),
+                "el JSON Lines sale linea a linea, cada una un JSON con sus marcadores")
+
+    abrir(pagina)
+    (tmp / "roto.json").write_text('{\n  "nombre": "Ana",\n  "dni": "x",\n}\n', encoding="utf-8")
+    pagina.set_input_files("#ficheros", str(tmp / "roto.json"))
+    pagina.click("#anonimizar")
+    ok = esperar_texto(pagina, "#rechazos", "mal escrito", ms=60000)
+    detalle = pagina.locator(".rechazo").first.inner_text() if ok else ""
+    p.comprobar(ok and _re.search(r"línea 4, columna 1\b", detalle) is not None,
+                "un JSON mal escrito se rechaza diciendo la linea y la columna del error")
+    p.captura(pagina, "19-json-mal-escrito")
+
+    activada = httpx.get(f"{BASE}/health", timeout=10).json().get("pseudonymization", {}).get("enabled")
+    if not activada:
+        print("   (seudonimizar un JSON se omite: arranque el servicio con PSEUDONYMIZATION_ENABLED=true)")
+        return
+    abrir(pagina)
+    pagina.check("#tratSeudonimizar")
+    pagina.fill("#clave", "clave-larga-de-prueba")
+    pagina.fill("#clave2", "clave-larga-de-prueba")
+    pagina.set_input_files("#ficheros", str(tmp / "ficha.json"))
+    pagina.click("#anonimizar")
+    ok = esperar_texto(pagina, ".doc:has-text('ficha.json') .st", "Terminado", ms=120000)
+    p.comprobar(ok, "un JSON se seudonimiza")
+    fila = pagina.locator(".doc:has-text('ficha.json')")
+    with pagina.expect_download(timeout=30000) as descarga:
+        fila.locator("a.btn.primary").click()
+    seudo = tmp / "ficha_seudonimizado.json"
+    descarga.value.save_as(seudo)
+    try:
+        datos = _json.loads(seudo.read_text(encoding="utf-8"))
+    except ValueError:
+        datos = None
+    p.comprobar(datos is not None and datos["solicitante"]["dni"] == "[DNI_1]"
+                and datos["solicitante"]["telefono"] == "[TELEFONO_1]"
+                and persona["dni"] not in seudo.read_text(encoding="utf-8"),
+                "seudonimizado sigue siendo JSON, con etiquetas numeradas y sin los datos")
+    with pagina.expect_download(timeout=30000) as descarga:
+        fila.locator("button:has-text('Tabla')").click()
+    tabla = tmp / "ficha.tabla"
+    descarga.value.save_as(tabla)
+    pagina.click("#tabRecuperar")
+    pagina.set_input_files("#recTabla", str(tabla))
+    pagina.set_input_files("#recFichero", str(seudo))
+    pagina.fill("#recClave", "clave-larga-de-prueba")
+    pagina.click("#recLanzar")
+    esperar_texto(pagina, "#recResumen", "tal como era", ms=30000)
+    with pagina.expect_download(timeout=30000) as descarga:
+        pagina.click("#recDescargar")
+    vuelta = tmp / "ficha_recuperado.json"
+    descarga.value.save_as(vuelta)
+    p.comprobar(descarga.value.suggested_filename == "ficha_recuperado.json"
+                and vuelta.read_bytes() == (tmp / "ficha.json").read_bytes(),
+                "recuperado, el JSON es identico al original byte a byte (el telefono vuelve a ser numero)")
+    pagina.click("#tabAnonimizar")
+    pagina.check("#tratAnonimizar")
+
+
 def flujo_seudonimizar(p, pagina, tmp: Path) -> None:
     print("\n1h) Seudonimizar: etiquetas, tabla cifrada y recuperar los datos")
     from evaluation.corpus_word import PERSONAS
@@ -971,6 +1081,7 @@ def main() -> int:
         "excel": flujo_excel,
         "texto": flujo_texto,
         "csv": flujo_csv,
+        "json": flujo_json,
         "seudonimizar": flujo_seudonimizar,
         "ojo": flujo_ojo,
         "configuracion": flujo_configuracion,

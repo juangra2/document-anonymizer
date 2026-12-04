@@ -31,7 +31,7 @@ El Ajuntament de València tiene que publicar o entregar a terceros documentos a
 de quienes aparecen en ellos. Hacerlo a mano es lento y es fácil que se escape algo.
 
 El anonimizador, desarrollado por la Universitat de València (IDAL) para el Ajuntament, es un
-servicio que recibe un PDF o una imagen, encuentra los datos personales (nombres, DNI, direcciones, teléfonos,
+servicio que recibe un PDF, una imagen, un Word, un Excel, un CSV, un texto o un JSON, encuentra los datos personales (nombres, DNI, direcciones, teléfonos,
 cuentas bancarias…) y devuelve el mismo documento con esos datos **eliminados de verdad**, junto
 con un informe de lo que ha hecho y de lo que conviene revisar a mano. Trabaja en castellano y en valenciano, con documentos digitales, escaneados o mezcla de
 ambos, desde una página hasta expedientes de cientos. Funciona en un servidor propio, sin enviar
@@ -199,6 +199,23 @@ presupuestos de obra, casillas desmarcadas), y salen como el mismo CSV: mismo se
 coma, coma o tabulador), mismas comillas, misma codificación y mismos saltos de línea; solo cambian
 los campos con datos.
 
+Los **JSON** (.json) y **JSON Lines** (.jsonl, .ndjson: un JSON por línea) salen como el mismo
+JSON: mismas claves en el mismo orden, mismas listas, misma codificación, mismo sangrado y mismos
+saltos de línea; solo cambian los valores con datos, y la salida se comprueba antes de entregarla
+(si no tuviera la misma forma, no se entrega). Las claves hacen de cabecera, en castellano,
+valenciano o inglés, también juntas a la manera de un programa («fechaNacimiento»,
+«last_name», «mobilePhone») o en plural: el valor bajo «dni» pasa a «[DNI]». Una clave que no dice
+de quién es («nombre», «name») solo cuenta si el valor parece un nombre de persona, para no tapar el
+nombre de un departamento o de un trámite. En una lista de objetos, una clave que no dice nada se
+reconoce por lo que contienen sus valores, como una columna de Excel. Los textos largos
+(observaciones, descripciones) se analizan enteros; los cortos, solo por lo que tiene forma fija.
+Un número que es un dato (un teléfono, un código postal) pasa a ser el texto del marcador:
+`"telefono": 676410293` sale `"telefono": "[TELÉFONO]"`; los demás números, los verdaderos y falsos
+y los nulos no se tocan. Una clave que es en sí un dato (un DNI usado como clave) pasa a un
+marcador numerado (`[DNI_1]`, `[DNI_2]`), para que dos claves no acaben iguales. Se rechaza el JSON
+mal escrito (el aviso dice la línea y la columna del error), el que tiene más de 64 niveles unos
+dentro de otros y el que tiene más valores de los que se revisan de una vez.
+
 Las **hojas de Excel** (.xlsx) se tratan por columnas: la columna con datos personales (por el nombre
 de su cabecera o, si no dice nada, por lo que contiene) conserva su cabecera y cada celda pasa a
 llevar el tipo de dato entre corchetes; las columnas de texto libre se analizan celda a celda. Se
@@ -281,7 +298,7 @@ Detalle: [referencia técnica](referencia_tecnica.md#red-de-seguridad-y-verifica
 
 ## 5. Seudonimización reversible
 
-Además de anonimizar, el servicio puede **seudonimizar** un Word, un Markdown o un texto: cambiar
+Además de anonimizar, el servicio puede **seudonimizar** un Word, un Markdown, un texto o un JSON: cambiar
 cada dato personal por una etiqueta numerada (`[PERSONA_1]`, `[DNI_1]`) y guardar aparte, cifrada,
 la tabla que dice qué dato hay detrás de cada etiqueta. Sirve para pasar un documento por un modelo
 de lenguaje externo sin que vea los datos, y después devolverlos al texto que el modelo responde.
@@ -326,6 +343,9 @@ contraseña no se guarda nunca, y la recuperación no guarda nada.
 - **Lo que no es texto corrido** de un Word (controles de formulario, formas) lleva el marcador de
   su tipo (`[NOMBRE]`) y las imágenes se tapan: eso no se puede recuperar, y el informe dice
   cuántos datos son.
+- **En un JSON**, un número que es un dato pasa a ser el texto de su etiqueta
+  (`"telefono": "[TELEFONO_1]"`) y al recuperar vuelve a ser número, sin comillas; una clave que
+  es un dato lleva también su etiqueta y vuelve igual. La vuelta deja el fichero byte a byte.
 - **Las contraseñas no se guardan**: una contraseña, un PIN o una clave de acceso sale como
   `[CONTRASENA]`, sin número, y no entra en la tabla. Recuperarla no sirve para nada legítimo, y
   guardarla, aunque sea cifrada, sería hacer otra copia de una credencial. El informe dice cuántas
@@ -342,7 +362,7 @@ documento con etiquetas sigue sirviendo, pero ya solo con etiquetas.
 ### La recuperación
 
 - **Exacta**: si se le da el documento con etiquetas tal cual salió, cada dato vuelve a su sitio
-  como estaba escrito (en texto y Markdown, idéntico al original).
+  como estaba escrito (en texto, Markdown y JSON, idéntico al original).
 - **Tolerante**: con la respuesta del modelo, reconoce la etiqueta aunque la haya cambiado:
   `[Persona_1]`, `{PERSONA_1}`, `[PERSONA 1]`, `[PERSON_1]` o `**PERSONA_1**` vuelven a ser el
   nombre. No adivina: una etiqueta que no está en la tabla (`[PERSONA_9]`) se deja como está y se
@@ -377,7 +397,7 @@ llama `…_sin_metadatos.pdf`. En los dos modos, si el documento llevaba firma d
 válida.
 
 **Seudonimizar** es un tercer modo, distinto de los otros dos y **desactivado por defecto**. Sirve
-para pasar un documento de Word, Markdown o texto por un modelo de lenguaje (un resumen, una
+para pasar un documento de Word, Markdown, texto o JSON por un modelo de lenguaje (un resumen, una
 traducción) sin que el modelo vea los datos personales. Cada dato pasa a una etiqueta numerada y
 consistente —`[PERSONA_1]`, `[DNI_1]`: el mismo dato lleva siempre la misma etiqueta aunque cambie
 de mayúsculas, tildes o puntuación— y, aparte, se entrega una **tabla** con el valor de cada
@@ -527,6 +547,22 @@ línea leída, tapa la línea entera, y con ella la etiqueta o el resto de la fr
 todo el banco): sobra, pero no se escapa nada. Los tres corpus de PDF, los de Word, Excel, CSV,
 texto, imágenes y seudonimización y la lectura de barras dan lo mismo que la referencia c10.
 
+### JSON: su propio corpus
+
+El JSON se mide con 16 ficheros inventados: una ficha de expediente, listados de solicitantes en
+castellano, valenciano e inglés, claves que no dicen nada, números que son datos, claves que son
+datos, textos libres, credenciales, caracteres escapados, «nombre» de cosas que no son personas, un
+JSON Lines, uno sin datos, uno con una casilla desmarcada y dos que hay que rechazar (mal escrito y
+demasiado profundo). Se mira la salida: que sea el mismo JSON, qué datos quedan, qué texto
+legítimo cambia, que cada clave lleve su marcador, que «solo quitar metadatos» lo deje igual y,
+en seis de ellos, que seudonimizar y recuperar devuelva el fichero byte a byte.
+
+Resultado (04-12-2026): **161 de 161 datos tapados**, ninguno de los 35 textos legítimos
+cambiado, **52 de 52 claves** con su marcador o intactas según toque, el mismo JSON en todos, el
+fichero sin datos idéntico, las **6 vueltas exactas** y los 2 rechazos con su aviso. Añadir las
+claves en inglés a la lista que comparten Excel, CSV y JSON no cambia nada en los corpus de Excel
+y CSV.
+
 ---
 
 ## 10. Métricas
@@ -614,6 +650,12 @@ las decisiones técnicas del despliegue, en la [referencia técnica](referencia_
 - **Contraseñas sin etiqueta.** Una contraseña suelta, sin su etiqueta ni su columna, no se
   detecta: no hay forma que la distinga de cualquier otra palabra. Y en una frase, una contraseña
   que es una palabra del diccionario («su contraseña es girasol») tampoco.
+- **JSON.** Solo JSON estándar: con comentarios o comas al final (JSON5, JSONC) se rechaza y se
+  dice dónde. Un identificador numérico («id», «userId» con un número) no se toma como dato, y un
+  valor bajo una clave genérica («nombre») que no parece una persona se queda; un texto corto que
+  no está bajo ninguna clave reconocible solo se tapa si tiene forma fija (DNI, teléfono, correo).
+  Una clave que es un dato lleva marcador numerado también al anonimizar, para que el JSON siga
+  siendo válido.
 - **Cargos que firman, pendiente de decisión.** Hoy se tachan como cualquier nombre. Si se decide
   dejarlos visibles, tendrá que ser con una regla que distinga cargo de particular, no por la
   posición en la página.

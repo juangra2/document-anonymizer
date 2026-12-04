@@ -68,7 +68,7 @@ async def reconstruct(
     table: UploadFile = File(..., description="La tabla cifrada (.tabla) que se descargo al seudonimizar."),
     password: str = Form(..., description="La contrasena con la que se cifro la tabla."),
     text: str | None = Form(default=None, description="El texto con etiquetas, pegado."),
-    file: UploadFile | None = File(default=None, description="O un fichero con etiquetas: .txt, .md o .docx."),
+    file: UploadFile | None = File(default=None, description="O un fichero con etiquetas: .txt, .md, .docx, .json o .jsonl."),
 ) -> dict:
     """Devuelve los valores reales a un texto con etiquetas.
 

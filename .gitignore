@@ -115,3 +115,4 @@ evaluation/credenciales/
 config/interfaz.toml
 config/*.png
 config/*.jpg
+evaluation/json/

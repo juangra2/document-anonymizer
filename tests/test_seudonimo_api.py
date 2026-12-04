@@ -76,7 +76,7 @@ def test_desactivada_no_se_puede_usar(desactivada):
 
 def test_activada_health_lo_dice(activada):
     info = client.get("/health").json()["pseudonymization"]
-    assert info == {"enabled": True, "min_password_length": 12, "formats": ["docx", "md", "txt"]}
+    assert info == {"enabled": True, "min_password_length": 12, "formats": ["docx", "md", "txt", "json", "jsonl"]}
 
 
 @pytest.mark.parametrize("clave", [None, "", "corta"])

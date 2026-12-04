@@ -196,7 +196,8 @@ class Plazo:
         self.fin = monotonic() + self.segundos
 
     def comprobar(self) -> None:
-        if monotonic() > self.fin:
+        # >=: en Windows el reloj avanza a saltos de ~15 ms, y un plazo de 0 no vencia.
+        if monotonic() >= self.fin:
             raise ProcessingTimeoutError(f"The Office document took longer than {self.segundos} s.")
 
 

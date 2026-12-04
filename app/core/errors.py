@@ -57,6 +57,30 @@ class PseudonymizeUnsupportedError(UnsupportedDocumentError):
     """Solo se seudonimizan Word, Markdown y texto."""
 
 
+class JsonInvalidoError(FileValidationError):
+    """Un JSON que no cumple la norma (RFC 8259): dice la linea y la columna."""
+
+    def __init__(self, mensaje: str, linea: int, columna: int) -> None:
+        super().__init__(mensaje)
+        self.datos = {"line": linea, "column": columna}
+
+
+class JsonDemasiadoProfundoError(FileValidationError):
+    """Un JSON con mas niveles de anidamiento de los que se tratan."""
+
+    def __init__(self, mensaje: str, limite: int) -> None:
+        super().__init__(mensaje)
+        self.datos = {"limit_depth": limite}
+
+
+class JsonDemasiadoGrandeError(DocumentTooLargeError):
+    """Un JSON con mas valores de los que se revisan de una vez (MAX_OFFICE_CELLS)."""
+
+    def __init__(self, mensaje: str, limite: int) -> None:
+        super().__init__(mensaje)
+        self.datos = {"limit_values": limite}
+
+
 class ContrasenaCortaError(AnonymizerError):
     """La contrasena de la tabla tiene menos caracteres de los que se piden."""
 
@@ -70,6 +94,9 @@ class TablaIlegibleError(AnonymizerError):
 # que ve el usuario la elige el frontend a partir de este código, que es lo que
 # permite traducir la interfaz sin tocar el backend.
 _ERROR_CODES: list[tuple[type, str]] = [
+    (JsonDemasiadoGrandeError, "json_too_large"),
+    (JsonInvalidoError, "json_invalid"),
+    (JsonDemasiadoProfundoError, "json_too_deep"),
     (OfficeTooLargeError, "office_too_large"),
     (DocumentTooLargeError, "document_too_large"),
     (TooManyPagesError, "too_many_pages"),

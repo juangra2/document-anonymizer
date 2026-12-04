@@ -32,16 +32,20 @@ FORMATOS = {
     "txt": ("txt", "text/plain"),
     "md": ("md", "text/markdown"),
     "csv": ("csv", "text/csv"),
+    "json": ("json", "application/json"),
+    "jsonl": ("jsonl", "application/x-ndjson"),
 }
-_TEXTO = {".txt": "txt", ".md": "md", ".markdown": "md", ".csv": "csv"}
+_TEXTO = {".txt": "txt", ".md": "md", ".markdown": "md", ".csv": "csv", ".json": "json", ".jsonl": "jsonl",
+          ".ndjson": "jsonl"}
 #: Lo que se puede seudonimizar: donde el dato se sustituye por texto.
-SEUDONIMIZABLES = ("docx", "md", "txt")
+SEUDONIMIZABLES = ("docx", "md", "txt", "json", "jsonl")
 
 
 def comprobar_seudonimizable(formato: str) -> None:
     if formato not in SEUDONIMIZABLES:
         raise PseudonymizeUnsupportedError(
-            "Only Word (.docx), Markdown (.md) and text (.txt) documents can be pseudonymized.")
+            "Only Word (.docx), Markdown (.md), text (.txt) and JSON (.json, .jsonl) documents can be "
+            "pseudonymized.")
 
 _OLE = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
 
@@ -72,7 +76,7 @@ def reconocer(ruta: Path, nombre: str | None = None) -> str:
         leer(ruta.read_bytes())         # FileValidationError si no es texto
         return texto
     raise FileValidationError(
-        "Uploaded file is not a PDF, JPEG, PNG, TIFF, Word, Excel, text or Markdown document.")
+        "Uploaded file is not a PDF, JPEG, PNG, TIFF, Word, Excel, text, Markdown, CSV or JSON document.")
 
 
 def comprobar(ruta: Path, formato: str) -> None:
@@ -91,6 +95,10 @@ def comprobar(ruta: Path, formato: str) -> None:
         from app.services.texto.tabla_csv import comprobar_csv
 
         comprobar_csv(ruta)
+    elif formato in ("json", "jsonl"):
+        from app.services.texto.datos_json import comprobar_json
+
+        comprobar_json(ruta, formato)
     else:
         from app.services.image.imagen import comprobar_imagen
 
@@ -123,7 +131,7 @@ def procesar(formato: str, tratamiento: str, entrada: Path, salida: Path, job_id
         if formato == "xlsx":
             from app.services.office.xlsx import solo_metadatos_xlsx
             return solo_metadatos_xlsx(entrada, salida, job_id)
-        if formato in ("txt", "md", "csv"):
+        if formato in ("txt", "md", "csv", "json", "jsonl"):
             from app.services.texto.texto import solo_metadatos_texto
             return solo_metadatos_texto(entrada, salida, job_id, formato)
         from app.services.image.imagen import solo_metadatos_imagen
@@ -136,7 +144,7 @@ def procesar(formato: str, tratamiento: str, entrada: Path, salida: Path, job_id
 
     if formato == "pdf":
         return _pdf(entrada, salida)
-    if formato in ("docx", "xlsx", "txt", "md", "csv"):
+    if formato in ("docx", "xlsx", "txt", "md", "csv", "json", "jsonl"):
         from app.services.office.docx import anonimizar_docx
         from app.services.office.xlsx import anonimizar_xlsx
 
@@ -152,6 +160,10 @@ def procesar(formato: str, tratamiento: str, entrada: Path, salida: Path, job_id
             from app.services.texto.tabla_csv import anonimizar_csv
 
             informe = anonimizar_csv(entrada, salida, analyzer, job_id, mode)
+        elif formato in ("json", "jsonl"):
+            from app.services.texto.datos_json import anonimizar_json
+
+            informe = anonimizar_json(entrada, salida, analyzer, job_id, mode, formato, asignador)
         elif formato == "docx":
             informe = anonimizar_docx(entrada, salida, analyzer,
                                       lambda e, s, f: anonimizar_imagen(e, s, f, _pdf), job_id, mode,

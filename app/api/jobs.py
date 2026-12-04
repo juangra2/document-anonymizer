@@ -61,7 +61,10 @@ _CONTENT_TYPES = {"application/pdf", "application/octet-stream",
                   # o nada, para un .md.
                   "text/plain", "text/markdown", "text/x-markdown", "", None,
                   # CSV: Windows lo declara como application/vnd.ms-excel (ya esta arriba).
-                  "text/csv", "application/csv", "text/comma-separated-values"}
+                  "text/csv", "application/csv", "text/comma-separated-values",
+                  # JSON y JSON Lines.
+                  "application/json", "text/json", "application/x-ndjson", "application/jsonl",
+                  "application/x-jsonlines", "application/ndjson"}
 
 
 # Desde el propio equipo la contrasena no sale a la red ("testclient" es el
@@ -227,7 +230,7 @@ async def create_job(
     if file.content_type not in _CONTENT_TYPES:
         raise HTTPException(status_code=415,
                             detail="Solo se admiten ficheros PDF, JPEG, PNG, TIFF, Word (.docx), Excel (.xlsx), "
-                                   "texto (.txt), Markdown (.md) o CSV (.csv).")
+                                   "texto (.txt), Markdown (.md), CSV (.csv) o JSON (.json, .jsonl).")
 
     disabled = _parse_disabled_types(disabled_types, enabled_types)
 
@@ -274,6 +277,7 @@ async def create_job(
                 "code": error_code_for(exc),
                 "message": str(exc),
                 "limit_mb": settings.max_upload_mb,
+                **getattr(exc, "datos", {}),
             },
         ) from exc
     except TooManyPagesError as exc:
@@ -302,7 +306,7 @@ async def create_job(
         job_store.discard(job)
         raise HTTPException(
             status_code=400,
-            detail={"code": error_code_for(exc), "message": str(exc)},
+            detail={"code": error_code_for(exc), "message": str(exc), **getattr(exc, "datos", {})},
         ) from exc
     except Exception:
         job_store.discard(job)

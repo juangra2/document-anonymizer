@@ -197,6 +197,8 @@ class ProcessingReport(BaseModel):
         "txt",
         "md",
         "csv",
+        "json",
+        "jsonl",
         "pdf_empty",
         "unsupported",
     ] = "pdf_digital"

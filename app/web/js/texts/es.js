@@ -53,7 +53,7 @@ export const TEXTOS = {
     titulo: "Documentos",
     soltar:
       "Arrastra uno o varios PDF, imágenes (JPEG, PNG, TIFF), Word (.docx), Excel (.xlsx), " +
-      "CSV o textos (.txt, .md) aquí, o selecciónalos",
+      "CSV, textos (.txt, .md) o JSON (.json, .jsonl) aquí, o selecciónalos",
     limites: (docs, paginas, mb) =>
       `Hasta ${docs} documentos por tanda · máximo ${paginas} páginas y ${mb} MB cada uno`,
     elegir: "Seleccionar archivos",
@@ -84,7 +84,7 @@ export const TEXTOS = {
     tratMetadatos: "Solo quitar metadatos",
     tratSeudonimizar: "Seudonimizar: cambiar los datos por etiquetas que se pueden deshacer",
     ayudaSeudonimizar:
-      "Solo Word, Markdown y texto. Sirve para pasar un documento por un modelo de lenguaje sin " +
+      "Solo Word, Markdown, texto y JSON. Sirve para pasar un documento por un modelo de lenguaje sin " +
       "que vea los datos personales: cada dato pasa a una etiqueta como [PERSONA_1], y aparte " +
       "recibes una tabla cifrada para devolver los datos a su sitio en «Recuperar datos».",
     avisoSeudonimizar:
@@ -105,12 +105,13 @@ export const TEXTOS = {
     claveCoincide: "✓ Coinciden",
     claveDistinta: "✗ No coincide con la contraseña",
     noSeudonimizable:
-      "No se puede seudonimizar (solo Word, Markdown y texto). Anonimízalo o quita solo sus metadatos.",
+      "No se puede seudonimizar (solo Word, Markdown, texto y JSON). Anonimízalo o quita solo sus " +
+      "metadatos.",
     avisoMetadatos:
       "El contenido del documento NO se revisa ni se anonimiza: los datos " +
       "personales que se vean en él siguen ahí. Solo se quitan los metadatos, " +
       "los comentarios y el texto oculto, y los campos de formulario dejan de " +
-      "ser rellenables. Los textos (.txt, .md) y los CSV no tienen metadatos: salen igual.",
+      "ser rellenables. Los textos (.txt, .md), los CSV y los JSON no tienen metadatos: salen igual.",
     nuncaSeOculta: "¿Qué no se oculta nunca?",
     nuncaSeOcultaDetalle: [
       "Nombres, teléfonos y direcciones de organismos públicos.",
@@ -243,9 +244,9 @@ export const TEXTOS = {
     paso1: "Texto con etiquetas",
     ayuda1:
       "Pega el texto que lleva las etiquetas (por ejemplo, el resumen que ha hecho el modelo " +
-      "de lenguaje) o elige un archivo de texto, Markdown o Word.",
+      "de lenguaje) o elige un archivo de texto, Markdown, Word o JSON.",
     pegar: "Pega aquí el texto con etiquetas como [PERSONA_1]…",
-    elegirFichero: "O elegir un archivo (.txt, .md, .docx)",
+    elegirFichero: "O elegir un archivo (.txt, .md, .docx, .json, .jsonl)",
     ficheroElegido: (nombre) => `Archivo: ${nombre}`,
     paso2: "Tabla",
     ayuda2: "El archivo .tabla que descargaste al seudonimizar el documento.",
@@ -311,7 +312,7 @@ export const TEXTOS = {
     password_without_https: () =>
       "La contraseña ha viajado sin cifrar (el servicio no usa HTTPS). Avisa a quien lo administra.",
     format_without_metadata: () =>
-      "Los archivos de texto, Markdown y CSV no tienen metadatos: el archivo sale igual que entró.",
+      "Los archivos de texto, Markdown, CSV y JSON no tienen metadatos: el archivo sale igual que entró.",
     text_encoding_uncertain: () =>
       "No estaba claro cómo estaba guardado el texto (su codificación). Comprueba que " +
       "las tildes y las eñes se leen bien.",
@@ -343,7 +344,8 @@ export const TEXTOS = {
       titulo: "Este archivo no se puede anonimizar",
       texto:
         "Se pueden anonimizar documentos PDF, imágenes JPEG, PNG o TIFF, " +
-        "documentos de Word (.docx), hojas de Excel (.xlsx), CSV y textos (.txt, .md).",
+        "documentos de Word (.docx), hojas de Excel (.xlsx), CSV, textos (.txt, .md) y JSON " +
+        "(.json, .jsonl, .ndjson).",
     },
     legacy_office: {
       titulo: "Este documento es del formato antiguo de Office",
@@ -362,6 +364,25 @@ export const TEXTOS = {
       texto:
         "Se ha parado para no bloquear el servicio y no se ha entregado nada. " +
         "Divídelo en partes más pequeñas y súbelas por separado.",
+    },
+    json_invalid: {
+      titulo: "Este JSON está mal escrito",
+      texto: (d) =>
+        `No es un JSON válido: hay un error en la línea ${d.line}, columna ${d.column}. ` +
+        "Suele ser una coma de más, unas comillas sin cerrar o un comentario. Corrígelo y vuelve " +
+        "a subirlo.",
+    },
+    json_too_deep: {
+      titulo: "Este JSON tiene demasiados niveles",
+      texto: (d) =>
+        `Tiene más de ${d.limit_depth} niveles de objetos o listas unos dentro de otros. ` +
+        "Divídelo o aplánalo y vuelve a subirlo.",
+    },
+    json_too_large: {
+      titulo: "Este JSON es demasiado grande para revisarlo de una vez",
+      texto: (d) =>
+        `Tiene más de ${Number(d.limit_values).toLocaleString("es-ES")} valores. ` +
+        "Divídelo en varios archivos y súbelos por separado.",
     },
     office_macros: {
       titulo: "Este documento tiene macros",
@@ -450,7 +471,8 @@ export const TEXTOS = {
     pseudonymize_unsupported: {
       titulo: "Este formato no se puede seudonimizar",
       texto:
-        "Solo se seudonimizan documentos de Word (.docx), Markdown (.md) y texto (.txt). " +
+        "Solo se seudonimizan documentos de Word (.docx), Markdown (.md), texto (.txt) y JSON " +
+        "(.json, .jsonl). " +
         "Anonimízalo o quita solo sus metadatos.",
     },
     password_too_short: {

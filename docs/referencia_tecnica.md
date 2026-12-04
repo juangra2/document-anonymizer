@@ -15,6 +15,7 @@ El detalle para quien mantenga el código. La idea de cada parte —qué hace y 
    - [Texto y Markdown](#texto-y-markdown)
    - [Seudonimización reversible](#seudonimización-reversible)
    - [CSV](#csv)
+   - [JSON y JSON Lines](#json-y-json-lines)
 5. [Tratamientos especiales](#tratamientos-especiales)
 6. [OCR](#ocr)
 7. [Red de seguridad y verificación](#red-de-seguridad-y-verificación)
@@ -407,7 +408,7 @@ marcador del tipo, como en Word; no se borran columnas.
 ### Seudonimización reversible
 
 `app/services/seudonimo/` (`etiquetas.py`, `tabla.py`, `reconstruir.py`), `app/api/reconstruct.py`.
-Tercer tratamiento (`pseudonymize`), solo para Word, Markdown y texto
+Tercer tratamiento (`pseudonymize`), solo para Word, Markdown, texto, JSON y JSON Lines
 (`formatos.SEUDONIMIZABLES`) y solo con `PSEUDONYMIZATION_ENABLED=true` (por defecto, `false`: las
 rutas responden 403 `pseudonymization_disabled`, y la página no enseña ni la opción ni la pestaña;
 `/health` lo dice en `pseudonymization`).
@@ -444,7 +445,7 @@ rutas responden 403 `pseudonymization_disabled`, y la página no enseña ni la o
   otro equipo (se mira `X-Forwarded-Proto`, que pone el proxy). Un formato que no se puede
   seudonimizar se rechaza al subir con 415 `pseudonymize_unsupported`.
 - **Reconstruir** (`POST /reconstruct`, síncrono, no guarda nada): `table`, `password` y `text`
-  (pegado) o `file` (txt, md o docx). Si el fichero es el documento con etiquetas tal cual salió (su
+  (pegado) o `file` (txt, md, docx, json o jsonl). Si el fichero es el documento con etiquetas tal cual salió (su
   huella es la de la tabla), la vuelta es **exacta**: cada etiqueta vuelve a ser la variante que
   había en su sitio; en texto y Markdown se recupera el original byte a byte. Con cualquier otro
   texto es **tolerante** y pone la forma principal: reconoce la etiqueta entre corchetes, llaves,
@@ -487,6 +488,47 @@ lee como texto); `comprobar` cuenta los campos al subirlo, con el tope de Excel
   `replaced_columns` (sin hoja), `text_encoding` y `document_type: csv`.
 - **Solo quitar metadatos**: como un texto, sale igual y lo dice. **Seudonimizar**: no (415
   `pseudonymize_unsupported`).
+
+### JSON y JSON Lines
+
+`app/services/texto/datos_json.py` (04-12). Se reconoce como el texto: extensión `.json`, o `.jsonl`
+/ `.ndjson` (un JSON por línea; las vacías se respetan), y contenido que se lee como texto. Salen
+como `application/json` y `application/x-ndjson`.
+
+- **Lectura**: un analizador propio, estricto (RFC 8259) e iterativo, que guarda de cada valor su
+  ruta, su clase (clave, cadena, número, literal) y su posición en el texto original; las cadenas
+  con escapes guardan también su forma cruda. `comprobar` lo lee entero al subir y rechaza
+  (400) `json_invalid` con `line` y `column`, `json_too_deep` con `limit_depth` (más de 64 niveles,
+  `MAX_PROFUNDIDAD`) y (413) `json_too_large` con `limit_values` (más valores que
+  `MAX_OFFICE_CELLS`). El plazo es el de Office (`OFFICE_TIMEOUT_S`).
+- **Clasificación**: la clave hace de cabecera: se parte el camelCase y se normaliza como una
+  cabecera de Excel (`xlsx.tipo_y_palabra`, la lista `CABECERAS` que comparten Excel, CSV y JSON,
+  con las palabras en inglés añadidas el 04-12), probando también el singular. «nombre», «name» y
+  «nom» (`_GENERICAS`) solo cuentan si el valor parece un nombre de persona (`_parece_persona`:
+  `xlsx._es_nombre` o una palabra del padrón); «last name», «surname» y compañía cuentan siempre.
+  En una lista de objetos, una clave sin tipo se clasifica por el contenido de todos sus valores
+  (`xlsx.tipo_por_contenido`, como una columna). Las demás cadenas pasan por el analizador, por
+  tandas de unos 4000 caracteres: de un texto de frase (`_es_frase`: 25 caracteres o más y algún
+  espacio, o bajo una clave de texto libre como «observaciones») se toma todo lo detectado; de uno
+  corto, solo lo que tiene forma fija (`_SOLO_EN_FRASE`: PERSON, ORGANIZATION y LOCATION no, salvo
+  un nombre que lo parece). Un valor detectado se busca después en todas las cadenas (barrido con
+  una expresión combinada por cada 500 valores).
+- **Números**: un número bajo una clave de dato pasa a ser una cadena con el marcador
+  (`"telefono": "[TELÉFONO]"`), salvo los tipos que no se toman de un número (`_NO_DE_NUMERO`:
+  USER_ID, importes, fechas, PERSON, ORGANIZATION); `true`, `false` y `null` no se tocan.
+- **Claves que son datos**: una clave con forma de dato (un DNI) pasa a un marcador numerado
+  (`[DNI_1]`) también al anonimizar, para que dos claves no queden iguales y el JSON siga siendo
+  válido. El informe en PDF lo cuenta en «Claves sustituidas».
+- **Escritura**: sobre el texto original, valor a valor (los marcadores, escapados como JSON); lo
+  demás se queda byte a byte: sangrado, saltos, codificación y BOM. Antes de entregar,
+  `misma_estructura` compara original y salida (mismas claves en el mismo orden, mismas listas,
+  mismos tipos salvo los números que pasan a marcador); si no coinciden, `ProcessingError` y no se
+  entrega nada.
+- **Solo quitar metadatos**: como un texto, sale igual y lo dice.
+- **Seudonimizar**: cada valor pasa a su etiqueta; `Asignador.anotar(..., como=...)` guarda si era
+  un número (`{"numero": true}`) o su forma cruda con escapes (`{"crudo": ...}`). La vuelta exacta
+  (`reconstruir._exacta_json`) devuelve el número sin comillas y los escapes como estaban: el
+  fichero sale byte a byte. La tolerante (`_tolerante_json`) escapa como JSON lo que inserta.
 
 ---
 
@@ -920,6 +962,20 @@ eliminados, 0 fugas, 85/85 textos legítimos, 13/13 con la misma forma, 2/2 sin 
 «Adreça electrònica», y 3 a revisión manual por fechas y direcciones en columnas no personales.)
 El Excel, medido con los mismos cambios: corpus normal y difícil sin cambios (0 fugas, 32/32
 columnas personales, 18/18 no personales intactas, 88/88 textos; difícil 29/29).
+
+**Corpus de JSON** (`evaluation/corpus_json.py` y `evaluation/lectura_json.py`, salida en
+`evaluation/json/`, fuera del repositorio): 16 ficheros inventados (ficha de expediente, listados en
+castellano, valenciano e inglés, claves que no dicen nada, números que son datos, claves que son
+datos, textos libres, credenciales, escapes, «nombre» de cosas, JSON Lines, sin datos, una casilla
+desmarcada, mal escrito y demasiado profundo). Mide la forma (JSON válido, `misma_estructura`,
+codificación, BOM y saltos), los datos que quedan en cualquier cadena, clave o número, el texto
+legítimo, el marcador de cada ruta etiquetada (o que no cambie), que el fichero sin datos y «solo
+quitar metadatos» salgan idénticos, la seudonimización con vuelta exacta en seis y los dos
+rechazos. Medición del 04-12: 161/161 datos, 0 fugas, 35/35 textos legítimos, 52/52 rutas, 14/14
+con la misma forma, sin datos idéntico, metadatos idénticos, 6/6 vueltas exactas, 2/2 rechazos.
+La primera pasada dio una fuga: `lastName` con dos apellidos que no están en el padrón, porque
+«last name» se reconocía por la palabra genérica «name»; las formas compuestas van ahora antes en
+`CABECERAS`.
 
 **Corpus de Excel** (`evaluation/corpus_excel.py` y `evaluation/lectura_excel.py`): 10 libros
 inventados (listado de solicitantes, inscritos en valenciano con título y cabecera en la fila 3,

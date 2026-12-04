@@ -208,10 +208,60 @@ def _docx(datos: bytes, tabla: dict, exacta: bool) -> Reconstruccion:
     return r
 
 
+def _exacta_json(texto: str, tabla: dict) -> str | None:
+    """Como en un texto, y ademas: un numero vuelve sin comillas y un valor que
+    iba con escapes vuelve escrito igual."""
+    orden = tabla.get("orden") or []
+    encontradas = list(_ESTRICTA.finditer(texto))
+    if [m.group(1) or m.group(2) or m.group(3) for m in encontradas] != [o[0] for o in orden]:
+        return None
+    piezas, pos = [], 0
+    for m, (etiqueta, variante, *resto) in zip(encontradas, orden):
+        como = next((r for r in resto if isinstance(r, dict)), {})
+        valor = tabla["etiquetas"][etiqueta]["variantes"][variante]
+        desde, hasta = m.start(), m.end()
+        if como.get("numero"):
+            if texto[desde - 1:desde] != '"' or texto[hasta:hasta + 1] != '"':
+                return None
+            desde, hasta = desde - 1, hasta + 1
+        else:
+            valor = como.get("crudo", valor)
+        piezas += [texto[pos:desde], valor]
+        pos = hasta
+    return "".join(piezas) + texto[pos:]
+
+
+def _tolerante_json(texto: str, tabla: dict) -> tuple[str, "_Tolerante"]:
+    """Cada etiqueta por la forma principal, escrita como contenido de una cadena
+    JSON (comillas y barras escapadas): el fichero sigue siendo JSON."""
+    import json
+
+    t = _Tolerante(tabla)
+    piezas, pos = [], 0
+    for a, c, valor in t.cambios(texto)[0]:
+        piezas += [texto[pos:a], json.dumps(valor, ensure_ascii=False)[1:-1]]
+        pos = c
+    return "".join(piezas) + texto[pos:], t
+
+
 def reconstruir_fichero(datos: bytes, formato: str, tabla: dict) -> Reconstruccion:
-    """Un fichero con etiquetas (txt, md o docx): exacta si es el documento que
-    salio con esa tabla; si no, tolerante."""
+    """Un fichero con etiquetas (txt, md, docx, json o jsonl): exacta si es el
+    documento que salio con esa tabla; si no, tolerante."""
     misma = hashlib.sha256(datos).hexdigest() == tabla.get("huella") and formato == tabla.get("formato")
+    if formato in ("json", "jsonl"):
+        from app.services.texto.codificacion import leer
+
+        lectura = leer(datos)
+        nuevo = _exacta_json(lectura.texto, tabla) if misma else None
+        if nuevo is not None:
+            r = Reconstruccion(exacta=True, resueltas=len(tabla.get("orden") or []))
+        else:
+            nuevo, t = _tolerante_json(lectura.texto, tabla)
+            r = t.cerrar()
+            r.otro_documento = not misma
+        r.texto = nuevo
+        r.datos = lectura.escribir(nuevo) if lectura.cabe(nuevo) else nuevo.encode("utf-8")
+        return r
     if formato == "docx":
         r = _docx(datos, tabla, misma)
         r.otro_documento = not misma

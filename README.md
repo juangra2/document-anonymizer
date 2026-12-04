@@ -1,7 +1,8 @@
 # Anonimizador de documentos
 
 Servicio que anonimiza de forma **irreversible** documentos PDF, imágenes (JPEG, PNG, TIFF),
-documentos de Word (.docx), hojas de Excel (.xlsx), CSV y textos (.txt, Markdown .md) de la
+documentos de Word (.docx), hojas de Excel (.xlsx), CSV, textos (.txt, Markdown .md) y JSON
+(.json, JSON Lines .jsonl) de la
 administración pública (Ajuntament de
 València), en castellano y valenciano. Detecta los datos personales —nombres, DNI y NIE,
 direcciones, teléfonos, cuentas bancarias, fechas de nacimiento y una treintena de tipos más—,
@@ -13,8 +14,8 @@ Ajuntament de València.
 Admite documentos digitales, escaneados o mezclados, desde una página hasta expedientes de
 cientos. Se usa desde una **página web** propia o desde su **API**.
 
-Aparte, y **desactivada por defecto**, tiene una **seudonimización reversible** para Word, Markdown
-y texto: los datos pasan a etiquetas numeradas (`[PERSONA_1]`) y una tabla cifrada con contraseña
+Aparte, y **desactivada por defecto**, tiene una **seudonimización reversible** para Word, Markdown,
+texto y JSON: los datos pasan a etiquetas numeradas (`[PERSONA_1]`) y una tabla cifrada con contraseña
 permite devolverlos a su sitio; sirve para pasar un documento por un modelo de lenguaje sin que vea
 los datos. Seudonimizar no es anonimizar: el documento con etiquetas sigue conteniendo datos
 personales. Se activa con `PSEUDONYMIZATION_ENABLED` (ver [Configuración](#configuración)).
@@ -369,7 +370,7 @@ o en `.env` en la raíz del proyecto si se ejecuta sin Docker (plantilla en `.en
 | `EASYOCR_ALLOW_DOWNLOAD` | `false` en Docker | Permitir que EasyOCR descargue pesos. En el servidor, siempre `false` |
 | `OCR_PDF_RENDER_DPI` | `200` | Resolución a la que se leen las páginas escaneadas |
 | `OCR_PAGE_TIMEOUT_S` | `360` | Tiempo máximo de OCR por página; la que lo agota se tacha entera |
-| `MAX_OFFICE_CELLS` | `2000000` | Celdas como máximo de un Excel; uno mayor se rechaza al subirlo (`office_too_large`) |
+| `MAX_OFFICE_CELLS` | `2000000` | Celdas como máximo de un Excel o un CSV, y valores como máximo de un JSON; uno mayor se rechaza al subirlo (`office_too_large`, `json_too_large`) |
 | `MAX_OFFICE_PARAGRAPHS` | `100000` | Párrafos como máximo de un Word; uno mayor se rechaza al subirlo |
 | `OFFICE_TIMEOUT_S` | `600` | Tiempo máximo de tratamiento de un Word o un Excel; si se pasa, falla con `processing_timeout` |
 | `REDACT_UNREADABLE_PAGES` | `true` | Tachar entera la página que no se puede leer |

@@ -47,7 +47,7 @@
       <strong id="zonaTitulo">Arrastra uno o varios PDF, imágenes, Word, Excel, CSV o textos aquí, o selecciónalos</strong>
       <small id="zonaLimites"></small>
       <div><button class="btn" id="elegir" type="button">Seleccionar archivos</button></div>
-      <input type="file" id="ficheros" accept="application/pdf,.pdf,image/jpeg,.jpg,.jpeg,image/png,.png,image/tiff,.tif,.tiff,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.docx,.doc,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.xlsx,.xls,text/plain,.txt,text/markdown,.md,.markdown,text/csv,.csv" multiple hidden>
+      <input type="file" id="ficheros" accept="application/pdf,.pdf,image/jpeg,.jpg,.jpeg,image/png,.png,image/tiff,.tif,.tiff,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.docx,.doc,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.xlsx,.xls,text/plain,.txt,text/markdown,.md,.markdown,text/csv,.csv,application/json,.json,.jsonl,.ndjson" multiple hidden>
     </div>
     <div class="fichas hidden" id="fichas"></div>
     <div class="rechazos hidden" id="rechazos"></div>
@@ -143,7 +143,7 @@
       </div>
       <div class="rec-fila">
         <button class="btn" id="recElegirFichero" type="button"></button>
-        <input type="file" id="recFichero" accept=".txt,.md,.markdown,.docx,text/plain,text/markdown" hidden>
+        <input type="file" id="recFichero" accept=".txt,.md,.markdown,.docx,.json,.jsonl,.ndjson,text/plain,text/markdown,application/json" hidden>
       </div>
     </section>
     <section class="card">

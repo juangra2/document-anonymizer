@@ -115,15 +115,17 @@ class Asignador:
             return f"[{nombre_de(tipo)}]"
         return f"[{self._de(tipo, valor)[0]}]"
 
-    def anotar(self, tipo: str, valor: str, reparto: list | None = None) -> str:
+    def anotar(self, tipo: str, valor: str, reparto: list | None = None, como: dict | None = None) -> str:
         """La etiqueta de la siguiente aparicion del documento, en orden.
         *reparto*: [[n de caracteres de sintaxis, trozo del valor que seguia], ...].
+        *como* (JSON): {"numero": True} si el valor era un numero, {"crudo": ...}
+        si iba escrito con escapes; con eso la vuelta exacta lo deja como estaba.
         Una contraseña sale como "[CONTRASENA]", sin numero ni sitio en la tabla."""
         if tipo in SIN_RECUPERAR:
             self.suprimidos[tipo] = self.suprimidos.get(tipo, 0) + 1
             return f"[{nombre_de(tipo)}]"
         etiqueta, variante = self._de(tipo, valor)
-        self.orden.append([etiqueta, variante] + ([reparto] if reparto else []))
+        self.orden.append([etiqueta, variante] + ([reparto] if reparto else []) + ([como] if como else []))
         return f"[{etiqueta}]"
 
     def tabla(self, formato: str, salida: bytes) -> dict:

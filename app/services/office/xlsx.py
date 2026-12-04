@@ -83,45 +83,57 @@ def _normal(texto: str) -> str:
 #: Nombre de columna -> tipo.  Por orden: el primero que casa gana ("lugar de
 #: nacimiento" antes que "nacimiento").
 CABECERAS: list[tuple[str, list[str]]] = [
-    ("PLACE_OF_BIRTH", ["lugar de nacimiento", "lloc de naixement"]),
+    # En ingles tambien (un JSON o un Excel exportado de otro sistema).
+    ("PLACE_OF_BIRTH", ["lugar de nacimiento", "lloc de naixement", "place of birth", "birthplace",
+                        "birth place"]),
     ("DATE_OF_BIRTH", ["fecha de nacimiento", "data de naixement", "f nacimiento", "nacimiento", "naixement",
-                       "fecha nac", "f nac", "fec nac", "f naix", "data naix"]),
+                       "fecha nac", "f nac", "fec nac", "f naix", "data naix", "date of birth", "birth date",
+                       "birthdate", "dob", "birthday"]),
     ("ES_DNI", ["dni", "nif", "nie", "d n i", "n i f", "documento de identidad", "document d identitat",
                 "num documento", "no documento", "n o doc", "no doc", "n doc", "numero documento",
-                "doc identidad", "nif nie"]),
+                "doc identidad", "nif nie", "id card", "identity card", "national id", "id number",
+                "identity document", "document number"]),
     ("CASE_NUMBER", ["expediente", "no expediente", "n expediente", "num expediente", "n o expediente",
                      "expedient", "expte", "no expte", "n expte"]),
-    ("ES_NSS", ["seguridad social", "seguretat social", "nss", "naf"]),
-    ("PASSPORT", ["pasaporte", "passaport"]),
-    ("PHONE_NUMBER", ["telefono", "telefon", "tel", "tlf", "movil", "mobil"]),
+    ("ES_NSS", ["seguridad social", "seguretat social", "nss", "naf", "social security", "ssn"]),
+    ("PASSPORT", ["pasaporte", "passaport", "passport"]),
+    ("PHONE_NUMBER", ["telefono", "telefon", "tel", "tlf", "movil", "mobil", "phone", "telephone", "mobile"]),
     # "Adreça electrònica" es el correo: va antes que la direccion ("adreca").
     ("EMAIL_ADDRESS", ["correo", "correu", "email", "e mail", "mail", "adreca electronica",
                        "direccion electronica", "direccio electronica"]),
-    ("IBAN_CODE", ["iban", "cuenta bancaria", "compte bancari", "ccc", "cuenta corriente", "compte corrent"]),
-    ("ADDRESS", ["domicilio", "direccion", "domicili", "adreca", "direccio"]),
-    ("POSTAL_CODE", ["codigo postal", "codi postal", "cp"]),
-    ("LICENSE_PLATE", ["matricula"]),
+    ("IBAN_CODE", ["iban", "cuenta bancaria", "compte bancari", "ccc", "cuenta corriente", "compte corrent",
+                   "bank account"]),
+    # "IP address" es una IP, no un domicilio: antes que ADDRESS.
+    ("IP_ADDRESS", ["ip", "direccion ip", "adreca ip", "ip address"]),
+    ("ADDRESS", ["domicilio", "direccion", "domicili", "adreca", "direccio", "address", "street"]),
+    ("POSTAL_CODE", ["codigo postal", "codi postal", "cp", "postal code", "postcode", "zip", "zip code"]),
+    ("LICENSE_PLATE", ["matricula", "license plate", "licence plate", "plate number"]),
     # Credenciales: la cabecera ENTERA, no una palabra suelta dentro ("Tipo de
     # usuario" no es la columna de los usuarios, ni "Clave" la de contraseñas).
     # Antes que PERSON: "Nombre de usuario" es la de los usuarios.
     ("PASSWORD", ["contrasena", "contrasenya", "contrasenas", "contrasenyes", "password", "passwd",
                   "clave de acceso", "clau d acces", "clave provisional", "clau provisional",
                   "contrasena provisional", "contrasenya provisional", "pin", "codigo pin", "codi pin",
-                  "codigo de acceso", "codi d acces", "codigo de activacion", "codi d activacio"]),
+                  "codigo de acceso", "codi d acces", "codigo de activacion", "codi d activacio",
+                  "pwd", "pass", "passcode", "pin code", "access code", "activation code"]),
     ("USER_ID", ["usuario", "usuaria", "usuario a", "usuari", "usuaris", "usuarios", "nombre de usuario",
                  "nom d usuari", "nom de usuari", "login", "user", "user id", "userid", "username",
                  "user name", "id usuario", "id de usuario", "identificador de usuario",
-                 "usuario de acceso"]),
+                 "usuario de acceso", "login name", "user login"]),
     (TEXTO_LIBRE, ["observaciones", "observacions", "comentarios", "comentaris", "notas", "notes",
                    "descripcion", "descripcio", "motivo", "motiu", "asunto", "assumpte", "detalle",
-                   "incidencias", "incidencies"]),
+                   "incidencias", "incidencies", "comments", "comment", "description", "remarks",
+                   "observations", "subject", "details"]),
     ("PERSON", ["nombre", "nombres", "apellidos", "apellido", "nom", "cognoms", "cognom", "persona",
                 "interesado", "interesada", "interessat", "interessada", "solicitante", "sollicitant",
                 "sol licitant", "titular",
                 "beneficiario", "beneficiaria", "beneficiari", "responsable", "alumno", "alumna", "alumne",
                 "inscrito", "inscrita", "inscrit", "firmante", "signant", "socio", "socia", "soci",
                 "representante",
-                "representant"]),
+                # "last name" y compañía antes que "name": dicen de quien es (JSON).
+                "representant", "first name", "last name", "surname", "full name", "given name",
+                "family name", "middle name", "name", "applicant", "beneficiary", "holder", "signer", "student",
+                "representative"]),
 ]
 
 #: Cabeceras de importe.  Solo cuentan en una hoja que trata de personas (MONEY)
@@ -136,17 +148,23 @@ _LETRAS_DNI = "TRWAGMYFPDXBNJZSQVHLCKE"
 
 
 def tipo_por_cabecera(cabecera: str) -> str | None:
-    n = _normal(cabecera)
-    if not n:
-        return None
+    return tipo_y_palabra(_normal(cabecera))[0]
+
+
+def tipo_y_palabra(normal: str) -> tuple[str | None, str | None]:
+    """El tipo de una cabecera ya normalizada y la palabra de CABECERAS que lo da
+    (un JSON distingue "nombre", que puede ser de cualquier cosa, de "apellidos")."""
+    if not normal:
+        return None, None
     for tipo, claves in CABECERAS:
         if tipo in _CABECERA_ENTERA:
-            if n in claves:
-                return tipo
+            if normal in claves:
+                return tipo, normal
             continue
-        if any(re.search(rf"(?:^| ){re.escape(k)}(?: |$)", n) for k in claves):
-            return tipo
-    return None
+        for k in claves:
+            if re.search(rf"(?:^| ){re.escape(k)}(?: |$)", normal):
+                return tipo, k
+    return None, None
 
 
 #: Tipos cuya cabecera tiene que ser entera (ver CABECERAS).
