@@ -198,3 +198,14 @@ def test_el_texto_blanco_de_los_iconos_cumple_el_contraste_minimo():
 def test_la_pagina_admite_word_y_excel():
     assert ".docx" in _texto_de("index.html") and ".xlsx" in _texto_de("index.html")
 
+
+
+def test_cada_contrasena_tiene_su_ojo():
+    """El ojo se pone a todos los campos de contraseña de la página (ojo.js los
+    busca solos), y sus dos estados tienen frase para el lector de pantalla."""
+    assert (WEB / "js" / "ojo.js").exists()
+    assert "ponerOjos(" in _texto_de("js/main.js")
+    es = _texto_de("js/texts/es.js")
+    assert "Mostrar contraseña" in es and "Ocultar contraseña" in es
+    assert 'type="password"' in _texto_de("index.html")
+    assert "ocultarOjos(" in _texto_de("js/main.js") and "ocultarOjos(" in _texto_de("js/recuperar.js")

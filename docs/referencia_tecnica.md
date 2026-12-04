@@ -719,6 +719,7 @@ con `Cache-Control: no-cache` para que una actualización no mezcle HTML nuevo c
 | `js/errores.js` | De código estable de la API a frase que dice qué ha pasado y qué hacer |
 | `js/categorias.js` | Agrupación de los tipos |
 | `js/seguimiento.js` | Subida en fila, consultas periódicas con reintentos, avisos de página |
+| `js/ojo.js` | El ojo de las contraseñas: se pone solo a cada `input[type=password]`; el botón lleva `aria-controls` y un `aria-label` con lo que hará («Mostrar contraseña» / «Ocultar contraseña»); `ocultarOjos()` las vuelve a ocultar al enviar y al cambiar de pestaña, y también cuando la página deja de verse (`visibilitychange`). Al cambiar el tipo conserva la posición del cursor, y vista no pasa por el corrector |
 | `js/almacen.js` | Lo que recuerda el navegador: identificador, hora, páginas y nombre del fichero, solo mientras el trabajo existe (seis horas, Eliminar, o el servidor dice que ya no está); el nombre nunca llega al servidor |
 
 La pantalla envía solo lo que difiere del catálogo (`disabled_types` para los desmarcados que vienen

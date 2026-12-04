@@ -482,8 +482,12 @@ def flujo_seudonimizar(p, pagina, tmp: Path) -> None:
                 and pagina.locator("#clave2").get_attribute("aria-invalid") == "false"
                 and pagina.locator("#anonimizar").is_enabled(),
                 "cuando coinciden lo confirma y el boton se activa")
+    pagina.click("button[aria-controls='clave']")
+    pagina.click("button[aria-controls='clave2']")
     with pagina.expect_request("**/jobs*") as peticion:
         pagina.click("#anonimizar")
+    p.comprobar(all(pagina.locator(f"#{c}").get_attribute("type") == "password" for c in ("clave", "clave2")),
+                "vistas las contrasenas, al enviar se vuelven a ocultar")
     p.comprobar("treatment=pseudonymize" in peticion.value.url and "clave-larga" not in peticion.value.url,
                 "la contrasena no va en la direccion")
     ok = esperar_texto(pagina, ".doc:has-text('nota_s.txt') .st", "Terminado", ms=120000)
@@ -542,8 +546,12 @@ def flujo_seudonimizar(p, pagina, tmp: Path) -> None:
                 "la X quita el archivo y vuelve el cuadro para pegar")
     pagina.fill("#recTexto", "Resumen: [Persona 1] (DNI_1) pide la licencia. Consta también [PERSONA_9].")
     pagina.fill("#recClave", "otra-clave-bien-larga")
+    pagina.click("button[aria-controls='recClave']")
     pagina.click("#recLanzar")
     pagina.wait_for_selector("#recError:not(.hidden)", timeout=30000)
+    p.comprobar(pagina.locator("#recClave").get_attribute("type") == "password"
+                and pagina.get_attribute("button[aria-controls='recClave']", "aria-label") == "Mostrar contraseña",
+                "vista la contrasena de recuperar, al enviar se vuelve a ocultar")
     p.comprobar("no se puede abrir" in pagina.locator("#recError").inner_text(),
                 "con otra contrasena dice que la tabla no se puede abrir")
     pagina.fill("#recClave", "clave-larga-de-prueba")
@@ -567,6 +575,71 @@ def flujo_seudonimizar(p, pagina, tmp: Path) -> None:
                 "con el documento tal cual salio, la vuelta es identica al original, byte a byte")
     pagina.click("#tabAnonimizar")
     p.comprobar(pagina.locator("#vistaAnonimizar").is_visible(), "la otra pestana vuelve a anonimizar")
+    pagina.check("#tratAnonimizar")
+
+
+def flujo_ojo(p, pagina, tmp: Path) -> None:
+    print("\n1i) El ojo de la contrasena: verla y ocultarla")
+    abrir(pagina)
+    if not httpx.get(f"{BASE}/health", timeout=10).json().get("pseudonymization", {}).get("enabled"):
+        print("   (se omite: arranque el servicio con PSEUDONYMIZATION_ENABLED=true)")
+        return
+
+    def ojo(campo: str):
+        return pagina.locator(f"button[aria-controls='{campo}']")
+
+    def oculta(campo: str) -> bool:
+        return (pagina.locator(f"#{campo}").get_attribute("type") == "password"
+                and ojo(campo).get_attribute("aria-label") == "Mostrar contraseña")
+
+    def visible(campo: str) -> bool:
+        return (pagina.locator(f"#{campo}").get_attribute("type") == "text"
+                and ojo(campo).get_attribute("aria-label") == "Ocultar contraseña")
+
+    pagina.check("#tratSeudonimizar")
+    p.comprobar(all(ojo(c).is_visible() and oculta(c) for c in ("clave", "clave2")),
+                "las dos contrasenas llevan su ojo, ocultas y con «Mostrar contraseña» para el lector")
+    pagina.locator("#clave").press_sequentially("corta")
+    pagina.keyboard.press("Tab")
+    p.comprobar(ojo("clave").evaluate("e => e === document.activeElement"),
+                "con el tabulador se llega al ojo justo despues del campo")
+    pagina.keyboard.press("Enter")
+    p.comprobar(visible("clave") and pagina.locator("#clave").input_value() == "corta"
+                and ojo("clave").evaluate("e => e === document.activeElement"),
+                "con Intro se ve, el ojo pasa a «Ocultar contraseña» y el foco sigue en el")
+    pagina.keyboard.press("Space")
+    p.comprobar(oculta("clave"), "con la barra espaciadora se vuelve a ocultar")
+    pagina.keyboard.press("Enter")
+    # Como una persona: vuelve al campo y sigue escribiendo al final (press_sequentially
+    # de Playwright pondria el cursor al principio de un campo sin foco).
+    pagina.locator("#clave").focus()
+    pagina.keyboard.press("End")
+    pagina.keyboard.type("-de-prueba")
+    p.comprobar(visible("clave") and "Longitud suficiente" in pagina.locator("#claveProgresoTexto").inner_text(),
+                "vista, la barra sigue contando al escribir")
+    ojo("clave2").click()
+    pagina.locator("#clave2").press_sequentially("corta-de-prueba")
+    p.comprobar(visible("clave2") and "Coinciden" in pagina.locator("#clave2Estado").inner_text()
+                and pagina.locator("#anonimizar").is_enabled(),
+                "vista la repeticion, la coincidencia se comprueba igual y el boton se activa")
+    p.captura(pagina, "19-ojo")
+    pagina.click("#tabRecuperar")
+    p.comprobar(ojo("recClave").is_visible() and oculta("recClave"),
+                "en «Recuperar datos» la contrasena tiene tambien su ojo")
+    pagina.fill("#recClave", "una-clave")
+    ojo("recClave").click()
+    p.comprobar(visible("recClave"), "y se puede ver")
+    pagina.click("#tabAnonimizar")
+    p.comprobar(oculta("clave") and oculta("clave2") and pagina.locator("#clave").input_value() == "corta-de-prueba",
+                "al cambiar de pestana se vuelven a ocultar (sin perder lo escrito)")
+    pagina.click("#tabRecuperar")
+    p.comprobar(oculta("recClave"), "tambien la de recuperar")
+    ojo("recClave").click()
+    pagina.evaluate("Object.defineProperty(document, 'visibilityState', {value: 'hidden', configurable: true});"
+                    "document.dispatchEvent(new Event('visibilitychange'));"
+                    "Object.defineProperty(document, 'visibilityState', {value: 'visible', configurable: true});")
+    p.comprobar(oculta("recClave"), "al irse a otra pestana del navegador tambien se ocultan")
+    pagina.click("#tabAnonimizar")
     pagina.check("#tratAnonimizar")
 
 
@@ -784,6 +857,7 @@ def main() -> int:
         "texto": flujo_texto,
         "csv": flujo_csv,
         "seudonimizar": flujo_seudonimizar,
+        "ojo": flujo_ojo,
         "expediente": flujo_expediente,
         "tanda": flujo_tanda,
         "parar": flujo_parar,

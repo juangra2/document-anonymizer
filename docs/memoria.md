@@ -438,6 +438,11 @@ Detalle: [referencia técnica](referencia_tecnica.md#retención-registro-y-acces
 - **parar** un documento y quedarse con las páginas ya hechas, o **eliminarlo** sin descargar nada;
 - descargar el resultado, un **informe en PDF** para leer y el informe técnico (JSON).
 
+Cada campo de contraseña (la de la tabla al seudonimizar, su repetición y la de «Recuperar datos»)
+lleva un **ojo** para verla u ocultarla. Va con el teclado, el lector de pantalla dice «Mostrar
+contraseña» u «Ocultar contraseña» según lo que hará, y la contraseña se vuelve a ocultar al
+enviar, al cambiar de pestaña y cuando la página deja de verse.
+
 El informe en PDF está escrito para quien no sabe informática. Empieza por si hay que revisar algo
 y qué; después cuántos datos de cada tipo se han ocultado, un mapa de páginas (con datos, sin
 datos, a revisar, tachadas enteras) y en qué página está cada uno, las páginas tachadas enteras y

@@ -8,6 +8,7 @@
  */
 import * as api from "./api.js";
 import { frase } from "./errores.js";
+import { ocultarOjos } from "./ojo.js";
 import { TEXTOS as T } from "./texts/index.js";
 
 const $ = (id) => document.getElementById(id);
@@ -98,6 +99,7 @@ function pintar() {
 }
 
 async function lanzar() {
+  ocultarOjos();
   $("recError").classList.add("hidden");
   $("recLanzar").disabled = true;
   const cuerpo = new FormData();

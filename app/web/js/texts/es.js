@@ -225,6 +225,11 @@ export const TEXTOS = {
     cancelar: "Cancelar",
   },
 
+  ojo: {
+    mostrar: "Mostrar contraseña",
+    ocultar: "Ocultar contraseña",
+  },
+
   pestanas: {
     anonimizar: "Anonimizar documentos",
     recuperar: "Recuperar datos",

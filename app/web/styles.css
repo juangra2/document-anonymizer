@@ -174,6 +174,11 @@ h2{font-size:15px;font-weight:600;margin:0;letter-spacing:-0.01em}
 .claves{display:grid;grid-template-columns:minmax(0,220px) minmax(0,320px);gap:8px 12px;align-items:center;margin:16px 0 0;font-size:14px}
 .claves input{font:inherit;padding:7px 10px;border:1px solid #C7CDD4;border-radius:6px;min-width:0}
 .claves input:focus-visible,#recTexto:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.con-ojo{position:relative;display:flex;min-width:0}
+.con-ojo input{flex:1;padding-right:40px}
+.ojo{position:absolute;right:3px;top:50%;transform:translateY(-50%);display:flex;align-items:center;justify-content:center;width:32px;height:28px;padding:0;border:0;border-radius:4px;background:transparent;color:var(--muted);cursor:pointer}
+.ojo:hover,.ojo.on{color:var(--accent)}
+.ojo:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .clave-nota{grid-column:1/-1;margin:0;font-size:13px;color:var(--muted)}
 .clave-medidor,.clave2-estado{grid-column:2;display:flex;align-items:center;gap:10px;margin-top:-2px}
 .clave-barra{flex:none;width:120px;height:6px;border-radius:3px;background:var(--line);overflow:hidden}

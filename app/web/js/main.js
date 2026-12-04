@@ -8,6 +8,7 @@
 import * as api from "./api.js";
 import * as almacen from "./almacen.js";
 import { agrupar, TIPO_CODIGOS } from "./categorias.js";
+import { ocultarOjos, ponerOjos } from "./ojo.js";
 import { frase, referenciaDeSoporte } from "./errores.js";
 import * as recuperar from "./recuperar.js";
 import { Seguimiento } from "./seguimiento.js";
@@ -52,6 +53,7 @@ async function arrancar() {
   $("tabAnonimizar").textContent = T.pestanas.anonimizar;
   $("tabRecuperar").textContent = T.pestanas.recuperar;
   recuperar.iniciar();
+  ponerOjos();
   pintarTratamiento();
   $("elegir").textContent = T.paso1.elegir;
   $("zonaTitulo").textContent = T.paso1.soltar;
@@ -383,6 +385,7 @@ function pintarSeudonimizacion() {
 }
 
 function verPestana(cual) {
+  ocultarOjos();
   const recupera = cual === "recuperar";
   $("vistaAnonimizar").classList.toggle("hidden", recupera);
   $("vistaRecuperar").classList.toggle("hidden", !recupera);
@@ -466,6 +469,7 @@ async function lanzarTanda() {
   }
   const extra = {};
   if (seudonimizar()) {
+    ocultarOjos();
     const contrasena = contrasenaValida();
     if (contrasena === null) {
       pintarBoton();
