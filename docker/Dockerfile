@@ -54,13 +54,17 @@ RUN useradd --uid 10001 --no-create-home --home-dir /tmp/anonimizador \
     && chown 10001:10001 /data/trabajos /tmp/anonimizador \
     && chmod 700 /data/trabajos
 
+# La configuracion de la interfaz (titulo, institucion, soporte, logo) se lee
+# de /config/interfaz.toml: la carpeta /config se monta desde el servidor y el
+# fichero se relee al cambiar.  Sin ella, los valores por defecto.
+#
 # Configuracion por defecto del contenedor.  Todo se puede cambiar con
 # variables de entorno al arrancar (ver README).
 # NER_USE_GPU=false: spaCy solo usaria la GPU con CuPy, que no va en la imagen;
 # en CPU es como se midio la calidad, y asi el registro no avisa en cada
 # documento.  El OCR, que es lo pesado, si va en la GPU.
 ENV HOME=/tmp/anonimizador \
-    TEMP_ROOT=/data/trabajos \
+    TEMP_ROOT=/data/trabajos     INTERFACE_CONFIG=/config/interfaz.toml \
     OCR_MINERU_MODEL_PATH=/opt/modelos/mineru \
     EASYOCR_MODEL_PATH=/opt/modelos/easyocr \
     EASYOCR_ALLOW_DOWNLOAD=false \

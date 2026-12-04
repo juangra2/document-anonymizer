@@ -8,6 +8,7 @@
  */
 import * as api from "./api.js";
 import { frase } from "./errores.js";
+import { pintarTexto } from "./interfaz.js";
 import { ocultarOjos } from "./ojo.js";
 import { TEXTOS as T } from "./texts/index.js";
 
@@ -113,7 +114,7 @@ async function lanzar() {
     pintarResultado();
   } catch (error) {
     const f = frase(error.codigo, error.datos);
-    $("recErrorTexto").textContent = `${f.titulo}. ${f.texto}`;
+    pintarTexto($("recErrorTexto"), `${f.titulo}. ${f.texto}`);
     $("recError").classList.remove("hidden");
     $("recResultado").classList.add("hidden");
   }

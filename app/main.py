@@ -7,10 +7,12 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from app.api.health import router as health_router
+from app.api.interfaz import router as interfaz_router
 from app.api.query_normalization import DisabledTypesQueryMiddleware
 from app.api.jobs import router as jobs_router
 from app.api.reconstruct import router as reconstruct_router
 from app.api.routes import router as anonymize_router
+from app.core import interfaz
 from app.core.config import settings
 from app.core.dispositivo import avisar_al_arrancar
 from app.core.logging import configure_logging
@@ -34,6 +36,9 @@ async def lifespan(_: FastAPI):
         logging.shutdown()
         os._exit(1)
     avisar_al_arrancar()
+    # La configuracion de la interfaz, leida ya: si esta mal, el registro lo
+    # dice al arrancar, no con la primera visita.
+    interfaz.valores()
     # Lo que quedó de una ejecución anterior son documentos que nadie puede ya
     # descargar —sus identificadores murieron con el proceso— pero que siguen
     # en disco con datos personales dentro.
@@ -49,6 +54,7 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title=settings.app_name, root_path=settings.root_path, lifespan=lifespan)
 
 app.include_router(health_router)
+app.include_router(interfaz_router)
 app.include_router(jobs_router)
 app.include_router(reconstruct_router)
 app.include_router(anonymize_router)

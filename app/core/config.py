@@ -23,6 +23,10 @@ class Settings(BaseSettings):
     # DESACTIVADA por defecto: la contrasena viaja en la peticion, asi que el
     # servicio tiene que estar detras de HTTPS antes de activarla.
     pseudonymization_enabled: bool = False
+    # Fichero de configuracion de la interfaz (solo presentacion: titulo,
+    # institucion, soporte, logo...).  Ver app/core/interfaz.py.  En Docker,
+    # /config/interfaz.toml (la carpeta /config se monta desde el servidor).
+    interface_config: str = "config/interfaz.toml"
     max_pdf_pages: int = 300
     # Imagen suelta (JPEG, PNG, TIFF): tope de megapixeles por pagina.  Una foto de
     # movil ronda 12-50; por encima suele ser una imagen hecha para agotar memoria.

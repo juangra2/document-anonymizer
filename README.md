@@ -32,6 +32,7 @@ también dentro de la imagen, en `/app`.
 ## Índice
 
 1. [Despliegue con Docker](#despliegue-con-docker) — paso a paso, para el servidor
+   - [6. Personalizar la interfaz](#6-personalizar-la-interfaz) — institución, soporte, logo
    - [Desde el repositorio: clonar y construir](#desde-el-repositorio-clonar-y-construir)
 2. [Configuración](#configuración) — las variables que se pueden cambiar
 3. [Comprobar que funciona y ver el registro](#comprobar-que-funciona-y-ver-el-registro)
@@ -138,6 +139,7 @@ services:
       ROOT_PATH: ${ROOT_PATH:-}
     volumes:
       - trabajos:/data/trabajos
+      - ./config:/config:ro
     deploy:
       resources:
         reservations:
@@ -183,6 +185,64 @@ está en `http://<servidor>:8000/docs`.
 red a la que solo llegue quien deba usarlo, o detrás de un proxy inverso que ponga la
 autenticación. Detrás de un proxy con un prefijo de ruta (`https://intranet/anonimizador/`), ese
 prefijo va en `ROOT_PATH`.
+
+### 6. Personalizar la interfaz
+
+El título, la institución que sale bajo él, a quién avisar cuando algo falla, la red desde la que
+se usa, un aviso, un enlace a la guía y un logo se cambian en un fichero, **sin tocar el programa
+ni reconstruir la imagen**. Es solo presentación: nada de esto cambia cómo se anonimiza.
+
+**Dónde.** En la carpeta `config` junto a `docker-compose.yml` (con el ejemplo de arriba,
+`/opt/anonimizador/config/`), un fichero `interfaz.toml`. El contenedor la ve como `/config`,
+solo para leer. Si la carpeta no existe, Docker la crea vacía y la página sale como siempre.
+
+```bash
+sudo mkdir -p /opt/anonimizador/config
+sudo nano /opt/anonimizador/config/interfaz.toml
+sudo chmod 644 /opt/anonimizador/config/interfaz.toml   # el servicio (usuario 10001) tiene que poder leerlo
+```
+
+**Un ejemplo rellenado** (plantilla comentada en `config/interfaz.ejemplo.toml` del repositorio).
+Todo es opcional; lo que no se ponga se queda como está. Se escribe en UTF-8, cada texto entre
+comillas:
+
+```toml
+titulo = "Anonimizador de documentos"
+institucion = "Ajuntament de València"
+red = "la red municipal"
+aviso = "Uso interno del Ajuntament. Antes de enviar un documento, revisa el resultado."
+enlace_ayuda = "https://intranet.ejemplo.es/guia-anonimizador"
+logo = "logo.png"          # PNG o JPEG de 512 KB como mucho, en la misma carpeta
+
+[soporte]                  # sustituye al «[soporte]» de los mensajes de error
+nombre = "el Servei d'Informàtica"
+correo = "soporte@ejemplo.es"
+telefono = "960 00 00 00"
+enlace = "https://cau.ejemplo.es"
+```
+
+Con eso, el mensaje de servicio no disponible dice «…ponte en contacto con el Servei
+d'Informàtica (soporte@ejemplo.es, 960 00 00 00, cau.ejemplo.es)», con el correo, el teléfono y la
+web como enlaces. Los textos se muestran siempre como texto: un trozo de HTML sale escrito tal
+cual, sin interpretarse.
+
+**Se aplica solo**: el servicio relee el fichero en cuanto cambia, sin reiniciar. Basta con
+recargar la página en el navegador.
+
+**Comprobar que se ha aplicado:**
+
+```bash
+curl -s http://localhost:8000/interface          # lo que recibe la página, ya validado
+curl -s http://localhost:8000/health | python3 -m json.tool | grep -A3 interface_config
+docker compose logs anonimizador | grep -i interfaz
+```
+
+`interface_config` dice `"ok": true` si todo está bien. **Si algo está mal escrito, el servicio no
+se cae**: si el fichero no se puede leer (unas comillas sin cerrar, por ejemplo), todo vuelve a los
+valores por defecto; si un campo no vale (un correo sin @, un enlace que no empieza por `https://`,
+un logo que no existe o pesa demasiado), solo ese campo vuelve a su valor y el resto se aplica. En
+los dos casos `"ok": false`, y `warnings` y el registro dicen qué campo y por qué, por ejemplo:
+`interfaz.toml: «correo» de [soporte] no es un correo válido; se usa el valor por defecto.`
 
 ### Carpeta de trabajos
 
@@ -298,6 +358,7 @@ o en `.env` en la raíz del proyecto si se ejecuta sin Docker (plantilla en `.en
 | `JOB_SWEEP_INTERVAL_S` | `60` | Cada cuánto se borran los trabajos caducados |
 | `STORE_ORIGINAL` | `false` | Conservar el original tras procesarlo |
 | `ROOT_PATH` | *(vacío)* | Prefijo de ruta detrás de un proxy inverso |
+| `INTERFACE_CONFIG` | `/config/interfaz.toml` en Docker, `config/interfaz.toml` fuera | Fichero de configuración de la interfaz (ver [Personalizar la interfaz](#6-personalizar-la-interfaz)) |
 | `TEMP_ROOT` | `/data/trabajos` en Docker, `/tmp/anonymizer` fuera | Carpeta de trabajos |
 | `LOG_PII` | `false` | Escribir texto de los documentos en el registro, para depurar. **Nunca en producción** |
 | `OCR_USE_GPU` | `true` | OCR en la GPU si la hay; sin GPU, en CPU de todas formas |

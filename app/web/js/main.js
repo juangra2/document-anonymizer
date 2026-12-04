@@ -8,6 +8,7 @@
 import * as api from "./api.js";
 import * as almacen from "./almacen.js";
 import { agrupar, TIPO_CODIGOS } from "./categorias.js";
+import * as interfaz from "./interfaz.js";
 import { ocultarOjos, ponerOjos } from "./ojo.js";
 import { frase, referenciaDeSoporte } from "./errores.js";
 import * as recuperar from "./recuperar.js";
@@ -35,8 +36,9 @@ const seguimiento = new Seguimiento(pintarTodo, avisarPagina);
 /* ------------------------------------------------------------------ arranque */
 
 async function arrancar() {
-  $("titulo").textContent = T.app.titulo;
-  $("organizacion").textContent = T.app.organizacion;
+  interfaz.pintarCabecera();
+  // La de cada instalación llega sin esperar a nada: si falla, se queda la de siempre.
+  api.configuracionDeLaInterfaz().then(interfaz.aplicar).catch(() => {});
   $("ayudaTipos").textContent = T.paso2.ayuda;
   $("vacio").textContent = T.paso3.vacio;
   $("tratamientoTitulo").textContent = T.paso2.tratamiento;
@@ -182,7 +184,7 @@ function pintarServicio() {
 function mostrarBanner(elemento, texto, clase) {
   elemento.classList.remove("hidden", "warn", "down");
   elemento.classList.add("banner", clase);
-  elemento.querySelector("span:last-child").textContent = texto;
+  interfaz.pintarTexto(elemento.querySelector("span:last-child"), texto);
 }
 
 /* ------------------------------------------------------------- tipos de dato */
@@ -654,7 +656,9 @@ function pintarRechazos() {
     const fichero = document.createElement("span");
     fichero.className = "fich";
     fichero.textContent = documento.nombre;
-    aviso.append(titulo, document.createTextNode(f.texto), document.createElement("br"), fichero);
+    const explicacion = document.createElement("span");
+    interfaz.pintarTexto(explicacion, f.texto);
+    aviso.append(titulo, explicacion, document.createElement("br"), fichero);
     caja.appendChild(aviso);
   });
 }
@@ -800,7 +804,7 @@ function filaDocumento(documento) {
     const codigo = documento.error?.codigo || documento.trabajo?.error?.code || "_generico";
     const datos = { ...(documento.error?.datos || {}), idTrabajo: documento.id };
     const f = frase(codigo, datos);
-    linea.textContent = `${f.titulo}. ${f.texto}`;
+    interfaz.pintarTexto(linea, `${f.titulo}. ${f.texto}`);
   } else if (documento.estado === "pendiente") {
     linea.textContent = T.documento.esperandoSubida;
   } else if (documento.estado === "subiendo") {
@@ -1097,7 +1101,7 @@ function avisarPagina(documento, aviso) {
 
 function mostrarAviso({ titulo, texto }) {
   $("avisoTitulo").textContent = titulo;
-  $("avisoTexto").textContent = texto;
+  interfaz.pintarTexto($("avisoTexto"), texto);
   $("aviso").classList.remove("hidden");
 }
 

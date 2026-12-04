@@ -35,6 +35,11 @@ services:
       # Volumen con nombre: Docker lo crea con el dueno correcto (UID 10001).
       # Para usar una carpeta del servidor, ver README ("Carpeta de trabajos").
       - trabajos:/data/trabajos
+      # Configuracion de la interfaz: la carpeta config/ junto a este fichero,
+      # con interfaz.toml (y el logo, si lo hay).  Solo lectura; se relee al
+      # cambiar el fichero, sin reiniciar.  Si la carpeta no existe, Docker la
+      # crea vacia y la interfaz usa los valores por defecto.
+      - ./config:/config:ro
     deploy:
       resources:
         reservations:

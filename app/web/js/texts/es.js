@@ -6,8 +6,8 @@
  * Lo que falte en una traducción cae al castellano, nunca a un hueco vacío.
  *
  * Las frases de error son lo más delicado de este fichero: cada una dice QUÉ
- * ha pasado y QUÉ puede hacer la persona. `[soporte]` se sustituye por el
- * contacto real cuando el ayuntamiento nos lo dé.
+ * ha pasado y QUÉ puede hacer la persona. `[soporte]` y `[red]` los rellena
+ * interfaz.js con lo que diga la configuración de la instalación (interfaz.toml).
  */
 
 /** "la página 3", "las páginas 2 y 5", "las páginas 1, 4 y 7". */
@@ -27,6 +27,10 @@ export const TEXTOS = {
   app: {
     titulo: "Anonimizador de documentos",
     organizacion: "Universitat de València",
+    // Por defecto, si la instalación no dice otra cosa en interfaz.toml.
+    red: "la red de la Universitat",
+    soporte: "el servicio de informática",
+    ayuda: "Guía de uso",
   },
 
   salud: {
@@ -39,10 +43,10 @@ export const TEXTOS = {
       "sobre todo los escaneados. Si no es urgente, súbelos más tarde.",
     avisoCaido:
       "El servicio no puede anonimizar documentos ahora mismo. Inténtalo de " +
-      "nuevo en unos minutos; si sigue así, avisa a [soporte].",
+      "nuevo en unos minutos; si sigue así, ponte en contacto con [soporte].",
     avisoSinConexion:
-      "No se puede conectar con el servicio. Comprueba que estás en la red de la " +
-      "Universitat; si lo estás, puede estar parado: avisa a [soporte].",
+      "No se puede conectar con el servicio. Comprueba que estás en [red]; si lo " +
+      "estás, puede estar parado: ponte en contacto con [soporte].",
   },
 
   paso1: {
@@ -477,7 +481,7 @@ export const TEXTOS = {
       titulo: "No se ha podido anonimizar este documento",
       texto: (d) =>
         "Ha fallado el servicio mientras lo procesaba. Vuelve a subirlo una vez; " +
-        `si falla de nuevo, avisa a [soporte] e indica esta referencia: ${d.referencia}.`,
+        `si falla de nuevo, ponte en contacto con [soporte] e indica esta referencia: ${d.referencia}.`,
     },
   },
 };

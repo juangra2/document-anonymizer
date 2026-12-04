@@ -450,6 +450,14 @@ por qué, y los metadatos eliminados. **No lleva ningún valor** de los datos oc
 del fichero: solo la fecha, el número de páginas y el identificador del trabajo, porque se
 descarga y puede acabar en cualquier sitio.
 
+**Cada instalación pone su nombre y su contacto** sin tocar el programa: el título, la
+institución, a quién avisar cuando algo falla (con correo, teléfono y web), la red desde la que se
+usa, un aviso, un enlace a la guía y un logo van en un fichero, `interfaz.toml`, en una carpeta que
+se monta en el contenedor. Se relee al cambiarlo, sin reiniciar. Es solo presentación: no cambia
+nada de cómo se anonimiza. Un fichero mal escrito no tumba el servicio: lo que no vale vuelve a su
+valor por defecto y el registro dice qué y por qué. Y lo que se lee del fichero se muestra siempre
+como texto, nunca como HTML, para que no se pueda colar nada en la página.
+
 La página no necesita internet. Del documento, el navegador solo recuerda el nombre del fichero,
 para que al volver a la página la lista diga cuál es, y solo mientras el documento sigue en el
 servidor: lo borra cuando caduca a las seis horas, al pulsar Eliminar o cuando el servidor dice que

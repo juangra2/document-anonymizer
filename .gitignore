@@ -110,3 +110,8 @@ evaluation/csv/
 
 # Banco de credenciales y sus salidas: se generan con evaluation/corpus_credenciales.py
 evaluation/credenciales/
+
+# Configuracion de la interfaz de cada instalacion (la de ejemplo si va al repositorio)
+config/interfaz.toml
+config/*.png
+config/*.jpg

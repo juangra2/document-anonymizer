@@ -202,13 +202,30 @@ def _unidad(r: ProcessingReport) -> str:
     return "página" if r.pages == 1 else "páginas"
 
 
+def _cabecera() -> str:
+    """La institución y el nombre del servicio, de la configuración de la interfaz."""
+    from app.core import interfaz
+
+    v = interfaz.valores()
+    return " · ".join(t for t in (v["institucion"], v["titulo"]) if t)
+
+
+def _institucion_del_pie() -> str:
+    from app.core import interfaz
+
+    institucion = interfaz.valores()["institucion"]
+    if len(institucion) > 70:
+        institucion = institucion[:69] + "…"
+    return f"{institucion} · " if institucion else ""
+
+
 def _html(r: ProcessingReport, fecha: datetime) -> str:
     etiquetas = {t.id: t.label for t in entity_catalog()}
     solo_metadatos = r.treatment == "metadata_only"
     seudonimizado = r.treatment == "pseudonymize"
     local = fecha.astimezone(ZONA) if fecha.tzinfo else fecha
     partes = [
-        "<p class='org'>Universitat de València</p>",
+        f"<p class='org'>{_e(_cabecera())}</p>",
         "<h1>Informe de seudonimización</h1>" if seudonimizado
         else "<h1>Informe de anonimización</h1>" if not solo_metadatos
         else "<h1>Informe de limpieza de metadatos</h1>",
@@ -343,7 +360,7 @@ def generar_informe_pdf(r: ProcessingReport, fecha: datetime) -> bytes:
     doc = fitz.open(stream=destino.getvalue(), filetype="pdf")
     total = len(doc)
     for i, p in enumerate(doc):
-        pie = (f"Universitat de València · Informe {r.job_id} · página {i + 1} de {total} · "
+        pie = (f"{_institucion_del_pie()}Informe {r.job_id} · página {i + 1} de {total} · "
                "no contiene ninguno de los datos ocultados")
         p.insert_text((50, pagina.height - 30), pie, fontsize=7.5, color=(0.35, 0.38, 0.42))
     doc.set_metadata({"title": "Informe de anonimización", "creator": "", "producer": ""})

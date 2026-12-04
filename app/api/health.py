@@ -24,6 +24,7 @@ from typing import Any
 
 from fastapi import APIRouter, Response
 
+from app.core import interfaz
 from app.core.config import settings
 from app.services.formatos import SEUDONIMIZABLES
 from app.services.seudonimo.tabla import MINIMO
@@ -144,8 +145,14 @@ def _snapshot() -> dict[str, Any]:
         or not workers["healthy"]
     )
 
+    status = "degraded" if broken or issues else "ok"
+    # La configuracion de la interfaz es presentacion: un error en ella se
+    # avisa, pero no cambia ni el estado ni si el servicio esta listo.
+    avisos_interfaz = interfaz.avisos()
+    issues.extend(avisos_interfaz)
+
     return {
-        "status": "degraded" if broken or issues else "ok",
+        "status": status,
         "ready": not broken,
         "app": settings.app_name,
         "environment": settings.environment,
@@ -167,6 +174,7 @@ def _snapshot() -> dict[str, Any]:
             "min_password_length": MINIMO,
             "formats": list(SEUDONIMIZABLES),
         },
+        "interface_config": {"ok": not avisos_interfaz, "warnings": avisos_interfaz},
         "issues": issues,
     }
 

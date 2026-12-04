@@ -643,6 +643,121 @@ def flujo_ojo(p, pagina, tmp: Path) -> None:
     pagina.check("#tratAnonimizar")
 
 
+def _logo_png(destino: Path) -> None:
+    doc = fitz.open()
+    pagina = doc.new_page(width=120, height=40)
+    pagina.draw_rect(fitz.Rect(0, 0, 120, 40), color=None, fill=(0.1, 0.3, 0.6))
+    pagina.get_pixmap(dpi=72).save(str(destino))
+
+
+def _escribir_config(ruta: Path, texto: str) -> None:
+    ruta.write_text(texto, encoding="utf-8")
+    t = time.time() + 2
+    os.utime(ruta, (t, t))     # que el servicio vea el cambio aunque la fecha se redondee
+    time.sleep(0.2)
+
+
+def flujo_configuracion(p, pagina, tmp: Path) -> None:
+    print("\n1j) Configuracion de la instalacion (interfaz.toml)")
+    ruta_texto = os.environ.get("INTERFACE_CONFIG")
+    if not ruta_texto:
+        print("   (se omite: arranque el servicio y este guion con INTERFACE_CONFIG=<un fichero de prueba>)")
+        return
+    ruta = Path(ruta_texto)
+    antes = ruta.read_bytes() if ruta.is_file() else None
+    logo = ruta.parent / "logo_prueba.png"
+    _logo_png(logo)
+    try:
+        _escribir_config(ruta, """
+titulo = "Anonimizador municipal de prueba"
+institucion = "Ajuntament de Prova"
+red = "la red municipal de prueba"
+aviso = "<img src=x onerror=alert(1)> Uso interno."
+enlace_ayuda = "https://intranet.ejemplo.es/guia"
+logo = "logo_prueba.png"
+
+[soporte]
+nombre = "el Servei d'Informàtica"
+correo = "soporte@ejemplo.es"
+telefono = "960 00 00 00"
+enlace = "https://cau.ejemplo.es/incidencias"
+""")
+        abrir(pagina)
+        expect(pagina.locator("#titulo")).to_have_text("Anonimizador municipal de prueba", timeout=10000)
+        p.comprobar(pagina.title() == "Anonimizador municipal de prueba"
+                    and pagina.locator("#organizacion").inner_text() == "Ajuntament de Prova",
+                    "el titulo (tambien el de la pestana) y la institucion salen del fichero")
+        logo_img = pagina.locator("#logo")
+        p.comprobar(logo_img.is_visible() and logo_img.evaluate("e => e.complete && e.naturalWidth > 0")
+                    and logo_img.get_attribute("alt") == "Ajuntament de Prova",
+                    "el logo se ve, con la institucion como texto alternativo")
+        aviso = pagina.locator("#avisoInstitucion")
+        p.comprobar("<img src=x onerror=alert(1)> Uso interno." in aviso.inner_text()
+                    and aviso.locator("img").count() == 0,
+                    "el HTML del fichero sale escrito como texto, sin interpretarse")
+        ayuda = pagina.locator("#enlaceAyuda")
+        p.comprobar(ayuda.is_visible() and ayuda.get_attribute("href") == "https://intranet.ejemplo.es/guia",
+                    "el enlace a la guia aparece")
+        p.captura(pagina, "20-configuracion")
+
+        # El aviso de servicio caido, con el contacto de soporte.
+        def caido(ruta_red):
+            respuesta = ruta_red.fetch()
+            datos = respuesta.json()
+            datos["ready"] = False
+            ruta_red.fulfill(response=respuesta, json=datos)
+        pagina.route("**/health", caido)
+        pagina.reload()
+        pagina.wait_for_selector("#avisoServicio:not(.hidden)", timeout=15000)
+        banner = pagina.locator("#avisoServicio")
+        p.comprobar("ponte en contacto con el Servei d'Informàtica (soporte@ejemplo.es, 960 00 00 00, "
+                    "cau.ejemplo.es)" in banner.inner_text() and "[soporte]" not in banner.inner_text(),
+                    "el servicio caido dice a quien avisar, con correo, telefono y web")
+        p.comprobar(banner.locator("a[href='mailto:soporte@ejemplo.es']").count() == 1
+                    and banner.locator("a[href='tel:960000000']").count() == 1
+                    and banner.locator("a[href='https://cau.ejemplo.es/incidencias']").count() == 1,
+                    "y son enlaces de verdad (correo, telefono y web)")
+        p.captura(pagina, "21-soporte")
+        pagina.unroute("**/health")
+
+        pagina.route("**/health", lambda r: r.abort())
+        pagina.reload()
+        pagina.wait_for_selector("#avisoServicio:not(.hidden)", timeout=30000)
+        p.comprobar("Comprueba que estás en la red municipal de prueba" in banner.inner_text(),
+                    "sin conexion, nombra la red de la instalacion")
+        pagina.unroute("**/health")
+
+        # Mal escrito: un campo que no vale vuelve a su valor; el resto se aplica.
+        _escribir_config(ruta, """
+titulo = "Anonimizador municipal de prueba"
+institucion = "Ajuntament de Prova"
+enlace_ayuda = "javascript:alert(1)"
+logo = "no_existe.png"
+[soporte]
+correo = "sin arroba"
+""")
+        abrir(pagina)
+        expect(pagina.locator("#organizacion")).to_have_text("Ajuntament de Prova", timeout=10000)
+        salud = httpx.get(f"{BASE}/health", timeout=10).json()
+        p.comprobar(pagina.locator("#enlaceAyuda").is_hidden() and pagina.locator("#logo").is_hidden()
+                    and salud["interface_config"]["ok"] is False and len(salud["interface_config"]["warnings"]) == 3,
+                    "un campo mal vuelve a su valor, el resto se aplica, y /health dice cuales")
+        # Ilegible: todo por defecto, y la pagina funciona.
+        _escribir_config(ruta, 'titulo = "sin cerrar\n')
+        abrir(pagina)
+        expect(pagina.locator("#titulo")).to_have_text("Anonimizador de documentos", timeout=10000)
+        salud = httpx.get(f"{BASE}/health", timeout=10).json()
+        p.comprobar(pagina.locator("#organizacion").inner_text() == "Universitat de València"
+                    and "línea 1" in " ".join(salud["interface_config"]["warnings"])
+                    and pagina.locator("#grupos .grp").count() > 0 and salud["ready"],
+                    "un fichero ilegible deja los valores por defecto, avisa de la linea y el servicio sigue")
+    finally:
+        if antes is None:
+            ruta.unlink(missing_ok=True)
+        else:
+            ruta.write_bytes(antes)
+        logo.unlink(missing_ok=True)
+
 def flujo_expediente(p, pagina, tmp: Path) -> None:
     print("\n1b) El numero de expediente empieza marcado y la casilla manda")
     abrir(pagina)
@@ -858,6 +973,7 @@ def main() -> int:
         "csv": flujo_csv,
         "seudonimizar": flujo_seudonimizar,
         "ojo": flujo_ojo,
+        "configuracion": flujo_configuracion,
         "expediente": flujo_expediente,
         "tanda": flujo_tanda,
         "parar": flujo_parar,

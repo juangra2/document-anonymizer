@@ -719,12 +719,32 @@ con `Cache-Control: no-cache` para que una actualización no mezcle HTML nuevo c
 | `js/errores.js` | De código estable de la API a frase que dice qué ha pasado y qué hacer |
 | `js/categorias.js` | Agrupación de los tipos |
 | `js/seguimiento.js` | Subida en fila, consultas periódicas con reintentos, avisos de página |
+| `js/interfaz.js` | La configuración de la instalación (`GET /interface`): cabecera, logo, aviso y enlace de ayuda; `pintarTexto()` rellena `[soporte]` y `[red]` en las frases, siempre como texto, con los enlaces creados elemento a elemento (solo `http(s)`, `mailto`, `tel`) |
 | `js/ojo.js` | El ojo de las contraseñas: se pone solo a cada `input[type=password]`; el botón lleva `aria-controls` y un `aria-label` con lo que hará («Mostrar contraseña» / «Ocultar contraseña»); `ocultarOjos()` las vuelve a ocultar al enviar y al cambiar de pestaña, y también cuando la página deja de verse (`visibilitychange`). Al cambiar el tipo conserva la posición del cursor, y vista no pasa por el corrector |
 | `js/almacen.js` | Lo que recuerda el navegador: identificador, hora, páginas y nombre del fichero, solo mientras el trabajo existe (seis horas, Eliminar, o el servidor dice que ya no está); el nombre nunca llega al servidor |
 
 La pantalla envía solo lo que difiere del catálogo (`disabled_types` para los desmarcados que vienen
 activos, `enabled_types` para los marcados que vienen apagados). **Para añadir el valenciano**:
 crear `js/texts/va.js` con las mismas claves que `es.js` y registrarlo en `js/texts/index.js`.
+
+**Configuración de la instalación** (`app/core/interfaz.py`, `app/api/interfaz.py`). El fichero
+`interfaz.toml` (`INTERFACE_CONFIG`; en Docker `/config/interfaz.toml`, carpeta montada en solo
+lectura; ejemplo en `config/interfaz.ejemplo.toml`) da `titulo`, `institucion`, `red`, `aviso`,
+`enlace_ayuda`, `logo` y la sección `[soporte]` (`nombre`, `correo`, `telefono`, `enlace`). Solo
+presentación. Se relee cuando cambia su fecha o su tamaño, sin reiniciar. Validación campo a campo:
+
+- TOML ilegible, fichero de más de 64 KB, no UTF-8 o una carpeta en su sitio: todo por defecto;
+- un campo de otro tipo, vacío donde no puede, demasiado largo (título 80, institución 120, aviso
+  300…), un correo o teléfono sin forma, un enlace que no es `http(s)`, un logo que no existe, sale
+  de su carpeta, pesa más de 512 KB o no es PNG ni JPEG por sus bytes, o un campo desconocido: ese
+  campo por defecto y el resto se aplica;
+- de cada texto se quitan los caracteres de control y de dirección (U+202E y compañía) y los saltos
+  de línea.
+
+Cada problema va una vez al registro (WARNING), a `issues` y a `interface_config` de `/health`, sin
+cambiar ni `status` ni `ready`. `GET /interface` devuelve los valores validados (el logo como
+`true`/`false`) y `GET /interface/logo` el logo, con `X-Content-Type-Options: nosniff`. El informe
+PDF lleva la institución y el título en la cabecera (escapados) y la institución en el pie.
 
 `python scripts/probar_interfaz.py` recorre los flujos en un navegador real (Playwright) contra el
 servicio arrancado y guarda capturas de cada pantalla (en `capturas/`, fuera de git).

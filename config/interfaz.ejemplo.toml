@@ -1,0 +1,35 @@
+# Configuracion de la interfaz del anonimizador (solo presentacion).
+#
+# Copiar como interfaz.toml en la carpeta de configuracion:
+#   - con Docker: la carpeta config/ junto a docker-compose.yml (se monta en /config);
+#   - sin Docker: config/interfaz.toml en la raiz del proyecto (o donde diga INTERFACE_CONFIG).
+# Se relee solo al guardarlo: no hace falta reiniciar.  Un campo mal escrito
+# vuelve a su valor por defecto y el registro y /health dicen cual y por que.
+# Todo se muestra como texto: no se interpreta HTML.  Codificacion UTF-8.
+
+# Nombre del servicio: cabecera de la pagina, pestana del navegador e informe PDF.
+titulo = "Anonimizador de documentos"
+
+# Bajo el titulo, y en la cabecera y el pie del informe PDF.  Vacio: no sale.
+institucion = "Ajuntament de València"
+
+# Red desde la que se usa: "Comprueba que estas en la red municipal".
+red = "la red municipal"
+
+# Una linea opcional bajo la cabecera (300 caracteres como mucho).
+aviso = "Uso interno del Ajuntament. Antes de enviar un documento, revisa el resultado."
+
+# Enlace opcional a una guia de uso (https:// o http://).
+enlace_ayuda = "https://intranet.ejemplo.es/guia-anonimizador"
+
+# Logo opcional: PNG o JPEG de 512 KB como mucho, en esta misma carpeta.
+# logo = "logo.png"
+
+# A quien avisar cuando algo falla.  Sustituye a "[soporte]" en los mensajes:
+# "avisa a el Servei d'Informatica (soporte@ejemplo.es, 960 00 00 00)".
+# Correo, telefono y enlace son opcionales; los que se pongan salen como enlaces.
+[soporte]
+nombre = "el Servei d'Informàtica"
+correo = "soporte@ejemplo.es"
+telefono = "960 00 00 00"
+enlace = "https://cau.ejemplo.es"

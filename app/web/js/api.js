@@ -71,6 +71,12 @@ export async function estadoDelServicio() {
   return respuesta.json();
 }
 
+/** La configuración de la instalación (interfaz.toml): solo presentación. */
+export async function configuracionDeLaInterfaz() {
+  const respuesta = await pedir("interface", { espera: 8000 });
+  return respuesta.json();
+}
+
 export async function tiposDeDato() {
   const respuesta = await pedir("entity-types");
   return respuesta.json();
