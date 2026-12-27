@@ -324,5 +324,60 @@
         "fugas_nuevas_frente_a_c8": 0
       }
     }
+  },
+  "c13_2026_12_22": {
+    "fuente": "evaluation/reference/c13/resultados_{c}.json (exacto), codigo e5d9c14. Todo lo de c10 y ademas lo de los tickets de soporte en texto plano (nombres en saludos y firmas, fechas con dia de la semana, expediente en una frase, enlaces de reunion) y, en los PDF, un organismo o un cargo ya no entra en un nombre de persona ni el municipio tras «Ayuntamiento de» se toma por apellido.",
+    "digital": {
+      "documentos": 400,
+      "f1_por_valor": 0.9556,
+      "precision": 0.9266,
+      "recall": 0.9864,
+      "tp_pagina_negra": 0,
+      "sobre_redaccion": 326,
+      "sobre_redaccion_caracteres": 2536,
+      "f1_por_aparicion": 0.9525
+    },
+    "escaneado": {
+      "documentos": 28,
+      "f1_por_valor": 0.9462,
+      "precision": 0.9426,
+      "recall": 0.9497,
+      "tp_pagina_negra": 4,
+      "sobre_redaccion": 14,
+      "sobre_redaccion_caracteres": 73,
+      "f1_por_aparicion": 0.9113
+    },
+    "hibrido": {
+      "documentos": 24,
+      "f1_por_valor": 0.9345,
+      "precision": 0.9418,
+      "recall": 0.9272,
+      "tp_pagina_negra": 10,
+      "sobre_redaccion": 18,
+      "sobre_redaccion_caracteres": 178,
+      "f1_por_aparicion": 0.9033
+    },
+    "media_f1_por_valor": 0.9454,
+    "media_f1_por_aparicion": 0.9224,
+    "lectura_de_barras": {
+      "digital": {
+        "tapados": 1528,
+        "fugas": 13,
+        "tapado_pct": 99.2,
+        "fugas_nuevas_frente_a_c10": 0
+      },
+      "escaneado": {
+        "tapados": 310,
+        "fugas": 1,
+        "tapado_pct": 99.7,
+        "fugas_nuevas_frente_a_c10": 0
+      },
+      "hibrido": {
+        "tapados": 467,
+        "fugas": 6,
+        "tapado_pct": 98.7,
+        "fugas_nuevas_frente_a_c10": 0
+      }
+    }
   }
 }

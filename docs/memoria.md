@@ -554,7 +554,7 @@ Resultado (03-12-2026): **35 de 35 secretos tapados** en PDF digital, escaneado,
 Excel ni CSV. En el escaneado, cuando el motor de posición no sitúa el valor exacto dentro de la
 línea leída, tapa la línea entera, y con ella la etiqueta o el resto de la frase (30 palabras en
 todo el banco): sobra, pero no se escapa nada. Los tres corpus de PDF, los de Word, Excel, CSV,
-texto, imágenes y seudonimización y la lectura de barras dan lo mismo que la referencia c10.
+texto, imágenes y seudonimización y la lectura de barras dieron lo mismo que la referencia c10.
 
 ### JSON: su propio corpus
 
@@ -576,19 +576,28 @@ y CSV.
 
 ## 10. Métricas
 
-Medición de referencia (**c10**), 2 de diciembre de 2026:
+Medición de referencia (**c13**), 22 de diciembre de 2026 (el banco y la lectura de barras, el 27):
 
 | Documentos | F1 por valor | Precisión | Recall | F1 por aparición |
 |---|---|---|---|---|
-| Digitales (400) | **0,953** | 0,923 | 0,986 | 0,950 |
-| Escaneados (28) | **0,947** | 0,945 | 0,950 | 0,912 |
+| Digitales (400) | **0,956** | 0,927 | 0,986 | 0,953 |
+| Escaneados (28) | **0,946** | 0,943 | 0,950 | 0,911 |
 | Híbridos (24) | **0,934** | 0,942 | 0,927 | 0,903 |
 | **Media** | **0,945** | | | 0,922 |
 
 La media es **aritmética**: cada tipo de documento pesa lo mismo, por la razón de la sección
 anterior.
 
-Frente a c8 (18 de noviembre, la referencia anterior), los digitales suben de 0,952 a 0,953:
+Frente a c10 (2 de diciembre, la referencia anterior), los digitales suben de 0,953 a 0,956: un
+organismo («Ayuntamiento de…», «Ajuntament de…», «Diputación de…») o un cargo ya no entra en un
+nombre de persona, y el municipio que sigue a «Ayuntamiento de» no se toma por apellido. Tachan 30
+textos de más menos (28 de ellos nombres), dejan sin tapar 2 nombres menos, no aparece ningún error
+nuevo y el texto tachado de más baja de 2.897 a 2.536 caracteres. Los híbridos quedan igual. Los
+escaneados bajan de 0,947 a 0,946 por un solo texto: el número de expediente de un contrato, que el
+OCR lee mal y el corpus no marca como dato, se tapa ahora como expediente (no queda nada a la
+vista). c13 recoge también lo de los tickets de soporte en texto plano, que los PDF no tienen.
+
+Frente a c8 (18 de noviembre), c10 subió los digitales de 0,952 a 0,953:
 detectan 4 NIE más (un NIE válido ya no se pierde cuando otra detección lo pisa) y tachan 12
 nombres de más menos (los cargos, como «Teniente de Alcalde», ya no se toman por personas).
 Escaneados e híbridos quedan igual. Frente a c4 (19 de octubre), los digitales tachan 45 nombres
@@ -597,30 +606,32 @@ una aparición de un dato pasa de tapada entera a tapada en parte.
 
 Evolución de la media del F1 por valor, desde la primera medición, antes de las mejoras:
 
-| Línea base | c1 | c2 | c3 | c4 | c8 | c10 |
-|---|---|---|---|---|---|---|
-| 0,839 | 0,913 | 0,937 | 0,944 | 0,944 | 0,945 | **0,945** |
+| Línea base | c1 | c2 | c3 | c4 | c8 | c10 | c13 |
+|---|---|---|---|---|---|---|---|
+| 0,839 | 0,913 | 0,937 | 0,944 | 0,944 | 0,945 | 0,945 | **0,945** |
 
 El mayor salto fue el de los documentos híbridos, que al principio se trataban como digitales y
 no se leían sus páginas escaneadas. c4 no buscaba subir la media sino cubrir casos que el corpus no
 tenía (imágenes pegadas, formularios, páginas giradas, dos columnas), sin perder nada. Entre c4 y
 c8 el trabajo fue sobre todo Word, Excel, texto y CSV; en los PDF solo cambió lo que se toma por
 nombre de persona. c10 recoge lo que enseñó el acta de un pleno (copias de DNI e imágenes pegadas,
-tablas de personas, cargos). c4 y c8 quedan en la evolución como referencias históricas.
+tablas de personas, cargos), y c13 lo de los tickets de soporte y los membretes de los organismos.
+c4, c8 y c10 quedan en la evolución como referencias históricas.
 
 **Lectura de barras** (porcentaje de datos tapados en el PDF entregado):
 
 | Documentos | Tapado | Fugas |
 |---|---|---|
-| Digitales (muestra de 100) | 99,1 % | 14 |
+| Digitales (muestra de 100) | 99,2 % | 13 |
 | Escaneados (28) | 99,7 % | 1 |
 | Híbridos (24) | 98,7 % | 6 |
 
-De las 21 fugas, **8 son datos personales de verdad**: domicilios de particulares escritos dentro
+De las 20 fugas, **8 son datos personales de verdad**: domicilios de particulares escritos dentro
 de una frase. Las demás son el domicilio social de la empresa o universidad empleadora (un contacto
-institucional que los documentos de prueba marcan como personal), el nombre de un secretario que
-firma un certificado y un domicilio de un contrato escaneado que la lectura no puede clasificar.
-Las dos fechas de un certificado escaneado que se leían en c4 ya quedan tapadas.
+institucional que los documentos de prueba marcan como personal) y un domicilio de un contrato
+escaneado que la lectura no puede clasificar. El nombre del secretario que firmaba un certificado,
+que se leía hasta c10, ya queda tapado, y las dos fechas de un certificado escaneado que se leían en
+c4 también.
 
 Además de los corpus, se comprueba que no queda ningún dato a la vista en una batería de 107
 formatos reales de teléfonos y direcciones, sin tomar por dato ninguna de 23 trampas (importes,
@@ -672,7 +683,9 @@ las decisiones técnicas del despliegue, en la [referencia técnica](referencia_
   Ferrer lopez») no se une al nombre, porque «lopez» es también palabra del diccionario; uno raro
   sí («Antonio Minguez carrion»). La ciudad detrás de la hora de una cita («1 jun 2026 11:00
   Madrid») no se tapa. La firma suelta y la fecha sin año ni día de la semana solo se tapan en un
-  texto con forma de conversación: en otro documento se quedan como antes.
+  texto con forma de conversación: en otro documento se quedan como antes. Un número de expediente
+  que el OCR lee mal («CTM2621») se tapa como expediente aunque el corpus de prueba no lo cuente
+  como dato: es el único texto que c13 tapa de más en los escaneados.
 - **Lugar de nacimiento.** Solo se reconoce cuando va tras su etiqueta («Lugar de nacimiento:»).
 - **Rótulos tachados de más.** Cuando un rótulo sin dos puntos va seguido del dato en la línea de
   debajo («NIF / DNI del titular» y el número debajo), puede tacharse también parte del rótulo. Se

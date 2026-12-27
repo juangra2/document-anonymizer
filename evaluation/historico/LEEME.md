@@ -70,6 +70,11 @@ La tabla guarda los dos numeros:
 | escaneado | 0.9122 | 0.9474 | 14 (73) |
 | hibrido | 0.9033 | 0.9345 | 20 (197) |
 | media | 0.9219 | 0.9451 | |
+| **c13** (22-12-2026, nueva referencia: c10 y ademas los tickets de soporte en texto plano y, en los PDF, organismos y cargos que no entran en un nombre ni dejan el municipio como apellido) | | | |
+| digital | 0.9525 | 0.9556 | 326 (2536) |
+| escaneado | 0.9113 | 0.9462 | 14 (73) |
+| hibrido | 0.9033 | 0.9345 | 18 (178) |
+| media | 0.9224 | 0.9454 | |
 
 Todas las filas recontadas el 07-10-2026 con el evaluador actual (incluidas las
 exclusiones domicilio_institucional y lugar_infraccion_sin_etiquetar), asi que

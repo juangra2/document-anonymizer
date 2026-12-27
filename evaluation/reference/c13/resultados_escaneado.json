@@ -1,23 +1,23 @@
 {
   "summary": {
     "total_docs": 28,
-    "overall_precision": 0.945,
+    "overall_precision": 0.9426,
     "overall_recall": 0.9497,
-    "overall_f1": 0.9474,
+    "overall_f1": 0.9462,
     "tp_exact": 360,
     "tp_partial": 18,
     "fn": 20,
-    "fp": 22,
+    "fp": 23,
     "tp_pagina_negra": 4,
     "sobre_redaccion": 14,
     "sobre_redaccion_caracteres": 73,
     "por_aparicion": {
-      "precision": 0.9554,
+      "precision": 0.9536,
       "recall": 0.8727,
-      "f1": 0.9122,
+      "f1": 0.9113,
       "tp": 514,
       "fn": 75,
-      "fp": 24
+      "fp": 25
     }
   },
   "by_type": {
@@ -31,13 +31,13 @@
       "fp": 1
     },
     "CASE_NUMBER": {
-      "precision": 1.0,
+      "precision": 0.9444,
       "recall": 0.9444,
-      "f1": 0.9714,
+      "f1": 0.9444,
       "tp_exact": 17,
       "tp_partial": 0,
       "fn": 1,
-      "fp": 0
+      "fp": 1
     },
     "DATE_TIME": {
       "precision": 1.0,
@@ -227,7 +227,7 @@
       "language": "es",
       "quality": "scanned",
       "api_status": "completed_with_warnings",
-      "processing_ms": 50691,
+      "processing_ms": 58771,
       "camino": "pdf_scanned",
       "tp_exact": 11,
       "tp_partial": 1,
@@ -410,7 +410,7 @@
       "language": "mixed",
       "quality": "scanned",
       "api_status": "completed_with_warnings",
-      "processing_ms": 48006,
+      "processing_ms": 68121,
       "camino": "pdf_scanned",
       "tp_exact": 11,
       "tp_partial": 1,
@@ -593,7 +593,7 @@
       "language": "es",
       "quality": "scanned_rotated",
       "api_status": "completed_with_warnings",
-      "processing_ms": 66256,
+      "processing_ms": 76910,
       "camino": "pdf_scanned",
       "tp_exact": 11,
       "tp_partial": 1,
@@ -776,7 +776,7 @@
       "language": "va",
       "quality": "scanned_rotated",
       "api_status": "completed_with_warnings",
-      "processing_ms": 59580,
+      "processing_ms": 68039,
       "camino": "pdf_scanned",
       "tp_exact": 9,
       "tp_partial": 1,
@@ -952,7 +952,7 @@
       "language": "va",
       "quality": "scanned_rotated",
       "api_status": "completed_with_warnings",
-      "processing_ms": 108851,
+      "processing_ms": 105513,
       "camino": "pdf_scanned",
       "tp_exact": 14,
       "tp_partial": 1,
@@ -1228,7 +1228,7 @@
       "language": "mixed",
       "quality": "scanned_rotated",
       "api_status": "completed_with_warnings",
-      "processing_ms": 90891,
+      "processing_ms": 129850,
       "camino": "pdf_scanned",
       "tp_exact": 13,
       "tp_partial": 1,
@@ -1496,7 +1496,7 @@
       "language": "va",
       "quality": "scanned",
       "api_status": "completed_with_warnings",
-      "processing_ms": 78477,
+      "processing_ms": 111063,
       "camino": "pdf_scanned",
       "tp_exact": 15,
       "tp_partial": 0,
@@ -1799,7 +1799,7 @@
       "language": "va",
       "quality": "scanned_rotated",
       "api_status": "completed_with_warnings",
-      "processing_ms": 83904,
+      "processing_ms": 101548,
       "camino": "pdf_scanned",
       "tp_exact": 13,
       "tp_partial": 1,
@@ -2061,7 +2061,7 @@
       "language": "va",
       "quality": "scanned",
       "api_status": "completed_with_warnings",
-      "processing_ms": 104295,
+      "processing_ms": 132081,
       "camino": "pdf_scanned",
       "tp_exact": 11,
       "tp_partial": 2,
@@ -2390,7 +2390,7 @@
       "language": "va",
       "quality": "scanned",
       "api_status": "completed_with_warnings",
-      "processing_ms": 131924,
+      "processing_ms": 170689,
       "camino": "pdf_scanned",
       "tp_exact": 10,
       "tp_partial": 5,
@@ -2432,6 +2432,13 @@
         }
       ],
       "fp": [
+        {
+          "text": "CTM2621",
+          "entity_type": "CASE_NUMBER",
+          "page": null,
+          "score": 0.85,
+          "source": "deterministic_regex"
+        },
         {
           "text": "En Murcia",
           "entity_type": "PERSON",
@@ -2475,7 +2482,15 @@
               "source": ""
             }
           ],
-          "fp": []
+          "fp": [
+            {
+              "text": "CTM2621",
+              "entity_type": "CASE_NUMBER",
+              "page": null,
+              "score": 0.85,
+              "source": "deterministic_regex"
+            }
+          ]
         },
         "DATE_OF_BIRTH": {
           "entity_type": "DATE_OF_BIRTH",
@@ -2659,7 +2674,7 @@
       "por_aparicion": {
         "tp": 19,
         "fn": 12,
-        "fp": 3
+        "fp": 4
       },
       "detectados": [
         {
@@ -2667,6 +2682,13 @@
           "entity_type": "URL",
           "page": null,
           "score": 0.8,
+          "source": "deterministic_regex"
+        },
+        {
+          "text": "CTM2621",
+          "entity_type": "CASE_NUMBER",
+          "page": null,
+          "score": 0.85,
           "source": "deterministic_regex"
         },
         {
@@ -2833,7 +2855,7 @@
       "language": "va",
       "quality": "scanned",
       "api_status": "completed_with_warnings",
-      "processing_ms": 128036,
+      "processing_ms": 144535,
       "camino": "pdf_scanned",
       "tp_exact": 19,
       "tp_partial": 0,
@@ -3236,7 +3258,7 @@
       "language": "es",
       "quality": "scanned",
       "api_status": "completed_with_warnings",
-      "processing_ms": 110489,
+      "processing_ms": 149918,
       "camino": "pdf_scanned",
       "tp_exact": 16,
       "tp_partial": 0,
@@ -3605,7 +3627,7 @@
       "language": "es",
       "quality": "scanned",
       "api_status": "completed_with_warnings",
-      "processing_ms": 20479,
+      "processing_ms": 20378,
       "camino": "pdf_scanned",
       "tp_exact": 4,
       "tp_partial": 0,
@@ -3711,7 +3733,7 @@
       "language": "va",
       "quality": "scanned",
       "api_status": "completed_with_warnings",
-      "processing_ms": 50689,
+      "processing_ms": 38839,
       "camino": "pdf_scanned",
       "tp_exact": 4,
       "tp_partial": 1,
@@ -3925,7 +3947,7 @@
       "language": "mixed",
       "quality": "scanned",
       "api_status": "completed_with_warnings",
-      "processing_ms": 43460,
+      "processing_ms": 35357,
       "camino": "pdf_scanned",
       "tp_exact": 5,
       "tp_partial": 1,
@@ -4168,7 +4190,7 @@
       "language": "es",
       "quality": "scanned",
       "api_status": "completed_with_warnings",
-      "processing_ms": 19850,
+      "processing_ms": 22183,
       "camino": "pdf_scanned",
       "tp_exact": 4,
       "tp_partial": 0,
@@ -4274,7 +4296,7 @@
       "language": "es",
       "quality": "scanned",
       "api_status": "completed_with_warnings",
-      "processing_ms": 29183,
+      "processing_ms": 29038,
       "camino": "pdf_scanned",
       "tp_exact": 4,
       "tp_partial": 0,
@@ -4380,7 +4402,7 @@
       "language": "mixed",
       "quality": "scanned",
       "api_status": "completed_with_warnings",
-      "processing_ms": 34652,
+      "processing_ms": 34240,
       "camino": "pdf_scanned",
       "tp_exact": 4,
       "tp_partial": 1,
@@ -4573,7 +4595,7 @@
       "language": "va",
       "quality": "scanned",
       "api_status": "completed_with_warnings",
-      "processing_ms": 99636,
+      "processing_ms": 106867,
       "camino": "pdf_scanned",
       "tp_exact": 23,
       "tp_partial": 0,
@@ -4961,7 +4983,7 @@
       "language": "va",
       "quality": "scanned",
       "api_status": "completed_with_warnings",
-      "processing_ms": 130835,
+      "processing_ms": 116322,
       "camino": "pdf_scanned",
       "tp_exact": 21,
       "tp_partial": 0,
@@ -5354,7 +5376,7 @@
       "language": "es",
       "quality": "scanned",
       "api_status": "completed_with_warnings",
-      "processing_ms": 123653,
+      "processing_ms": 130027,
       "camino": "pdf_scanned",
       "tp_exact": 24,
       "tp_partial": 0,
@@ -5735,7 +5757,7 @@
       "language": "es",
       "quality": "scanned",
       "api_status": "completed_with_warnings",
-      "processing_ms": 95956,
+      "processing_ms": 130425,
       "camino": "pdf_scanned",
       "tp_exact": 19,
       "tp_partial": 1,
@@ -6072,7 +6094,7 @@
       "language": "es",
       "quality": "scanned",
       "api_status": "completed_with_warnings",
-      "processing_ms": 87290,
+      "processing_ms": 98526,
       "camino": "pdf_scanned",
       "tp_exact": 15,
       "tp_partial": 0,
@@ -6247,7 +6269,7 @@
           "text": "EXP/2022/2912/00",
           "entity_type": "CASE_NUMBER",
           "page": null,
-          "score": 0.8,
+          "score": 0.85,
           "source": "deterministic_regex"
         },
         {
@@ -6289,7 +6311,7 @@
           "text": "EXP/2022/2912/00",
           "entity_type": "CASE_NUMBER",
           "page": null,
-          "score": 0.8,
+          "score": 0.85,
           "source": "deterministic_regex"
         },
         {
@@ -6365,7 +6387,7 @@
       "language": "mixed",
       "quality": "scanned",
       "api_status": "completed_with_warnings",
-      "processing_ms": 132853,
+      "processing_ms": 111342,
       "camino": "pdf_scanned",
       "tp_exact": 16,
       "tp_partial": 0,
@@ -6589,7 +6611,7 @@
           "text": "PAD-2022-3579",
           "entity_type": "CASE_NUMBER",
           "page": null,
-          "score": 0.8,
+          "score": 0.85,
           "source": "deterministic_regex"
         },
         {
@@ -6638,7 +6660,7 @@
           "text": "PAD-2022-3579",
           "entity_type": "CASE_NUMBER",
           "page": null,
-          "score": 0.8,
+          "score": 0.85,
           "source": "deterministic_regex"
         },
         {
@@ -6672,7 +6694,7 @@
       "language": "va",
       "quality": "scanned",
       "api_status": "completed_with_warnings",
-      "processing_ms": 111353,
+      "processing_ms": 152101,
       "camino": "pdf_scanned",
       "tp_exact": 18,
       "tp_partial": 0,
@@ -6917,7 +6939,7 @@
           "text": "NOT/2018/8468",
           "entity_type": "CASE_NUMBER",
           "page": null,
-          "score": 0.8,
+          "score": 0.85,
           "source": "deterministic_regex"
         },
         {
@@ -6973,7 +6995,7 @@
           "text": "NOT/2018/8468",
           "entity_type": "CASE_NUMBER",
           "page": null,
-          "score": 0.8,
+          "score": 0.85,
           "source": "deterministic_regex"
         }
       ],
@@ -6995,7 +7017,7 @@
       "language": "es",
       "quality": "scanned",
       "api_status": "completed_with_warnings",
-      "processing_ms": 105068,
+      "processing_ms": 134959,
       "camino": "pdf_scanned",
       "tp_exact": 17,
       "tp_partial": 0,
@@ -7193,7 +7215,7 @@
           "text": "PAD/2023/6391/00",
           "entity_type": "CASE_NUMBER",
           "page": null,
-          "score": 0.8,
+          "score": 0.85,
           "source": "deterministic_regex"
         },
         {
@@ -7214,7 +7236,7 @@
           "text": "PAD/2023/6391/00",
           "entity_type": "CASE_NUMBER",
           "page": null,
-          "score": 0.8,
+          "score": 0.85,
           "source": "deterministic_regex"
         },
         {
@@ -7326,7 +7348,7 @@
           "text": "PAD/2023/6391/00",
           "entity_type": "CASE_NUMBER",
           "page": null,
-          "score": 0.8,
+          "score": 0.85,
           "source": "deterministic_regex"
         }
       ],
@@ -7346,7 +7368,7 @@
       "language": "mixed",
       "quality": "scanned",
       "api_status": "completed_with_warnings",
-      "processing_ms": 145459,
+      "processing_ms": 129942,
       "camino": "pdf_scanned",
       "tp_exact": 15,
       "tp_partial": 0,
@@ -7677,7 +7699,7 @@
       "language": "va",
       "quality": "scanned",
       "api_status": "completed_with_warnings",
-      "processing_ms": 150093,
+      "processing_ms": 149493,
       "camino": "pdf_scanned",
       "tp_exact": 14,
       "tp_partial": 0,

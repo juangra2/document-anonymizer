@@ -1,6 +1,6 @@
 {
- "fecha": "2026-12-02",
- "codigo": "08ddb3c",
+ "fecha": "2026-12-27",
+ "codigo": "e5d9c14",
  "casos": {
   "T001": {
    "caso": {
@@ -845,11 +845,11 @@
    },
    "digital": {
     "detectado": "no",
-    "legible": "LEGIBLE"
+    "legible": "tapado"
    },
    "escaneado": {
     "detectado": "no",
-    "legible": "LEGIBLE"
+    "legible": "tapado"
    }
   },
   "T051": {
@@ -862,11 +862,11 @@
    },
    "digital": {
     "detectado": "no",
-    "legible": "LEGIBLE"
+    "legible": "tapado"
    },
    "escaneado": {
     "detectado": "no",
-    "legible": "LEGIBLE"
+    "legible": "tapado"
    }
   },
   "T052": {
