@@ -37,7 +37,7 @@ agrupación de la interfaz está en `app/web/js/categorias.js`; un tipo sin grup
 
 | Tipo | Qué captura |
 |---|---|
-| `PERSON` | Nombres y apellidos de personas físicas, incluidos los de firma («Fdo.: …») y el nombre de pila tras el saludo de una carta («Benvolguda Aina», «Estimada Laura»), si está en el padrón |
+| `PERSON` | Nombres y apellidos de personas físicas, incluidos los de firma («Fdo.: …») y el nombre de pila tras el saludo de una carta («Benvolguda Aina», «Estimada Laura») o de un ticket («Hola Eva», «Un saludo, Emilio»), si está en el padrón |
 | `ES_DNI` | DNI/NIF, con o sin puntos (12345678A, 47.215.601-M) |
 | `ES_NIE` | NIE de extranjero (X/Y/Z + 7 cifras + letra) |
 | `ES_NSS` | Número de afiliación a la Seguridad Social |
@@ -56,18 +56,18 @@ agrupación de la interfaz está en `app/web/js/categorias.js`; un tipo sin grup
 | `CADASTRAL_REFERENCE` | Referencia catastral |
 | `ORGANIZATION` | Razón social de empresa **privada** |
 | `ES_CIF` | CIF de empresas y entidades |
-| `CASE_NUMBER` | Referencias de expediente, también las municipales (`E-03001-2022-000074-00`) |
+| `CASE_NUMBER` | Referencias de expediente, también las municipales (`E-03001-2022-000074-00`) y el número que sigue a «expediente» en una frase («el expediente 1586285Z») |
 | `REGISTRY_NUMBER` | Número de registro de entrada o salida |
 | `CSV` | Código seguro de verificación |
 | `CERT_SERIAL` | Número de serie del certificado de firma electrónica |
 | `LICENSE_PLATE` | Matrícula de vehículo |
 | `QR_CODE` | Códigos QR y de barras |
 | `DATE_OF_BIRTH` | Fecha de nacimiento |
-| `DATE_TIME` | Cualquier otra fecha, incluidas las de registro y firma |
+| `DATE_TIME` | Cualquier otra fecha, incluidas las de registro y firma, con el día de la semana («lunes día 1 de junio») |
 | `URL` | Enlaces y direcciones web |
 | `IP_ADDRESS` | Direcciones IPv4 |
 | `USER_ID` | Nombres de usuario de acceso, tras su etiqueta, en su columna o en la frase; el valor tiene que tener forma de usuario |
-| `PASSWORD` | Contraseñas, PIN y claves o códigos de acceso o activación, siempre por su etiqueta o su columna. Al seudonimizar se suprimen sin poder recuperarse |
+| `PASSWORD` | Contraseñas, PIN y claves o códigos de acceso o activación, siempre por su etiqueta o su columna, y los enlaces de reunión (Zoom, Teams, Meet, Webex…), que dan acceso a la sala. Al seudonimizar se suprimen sin poder recuperarse |
 | `CASE_TABLE_ROW` | Filas de tabla que combinan expediente e interesado |
 | `ROLE_TABLE_ROW` | Filas de tabla que asocian un cargo con una persona |
 
@@ -150,6 +150,44 @@ resolver solapes, para que un tipo apagado no oculte ni sustituya a otro activo.
   buscan en todas las zonas, cabecera y pie incluidos; si la etiqueta y el valor caen en zonas
   distintas, se detecta en el texto de la página. Una «persona» que lleva una palabra de etiqueta
   («Clau d'accés», «Usuari Contrasenya» en una cabecera) se descarta.
+  La etiqueta admite un complemento corto antes de los dos puntos («Código de acceso a la reunión:
+  457371», «Contraseña de la sesión:»), de una preposición y una palabra; una frase larga no. Un
+  enlace de reunión (`pii/credenciales.py`, `enlaces_de_reunion`: Zoom, Teams, Meet, Webex,
+  GoTo, Whereby, Jitsi, BlueJeans, Skype) es `PASSWORD` entero, también con `URL` desmarcado, y
+  si el correo lo partió en dos líneas el trozo de la segunda va con él.
+- **Conversaciones: tickets de soporte y correos** (`pii/conversacion.py`). Un texto es una
+  conversación si alguna línea empieza por el que habla y dos puntos («Usuario:», «Soporte:»,
+  «Técnico:», «Agente:», «Cliente:», «Ciudadano:»…). En cualquier texto, el nombre de pila del
+  padrón tras un saludo («Hola Eva», «Buenos días Rosa», «Bon dia Aina») o una despedida («Un
+  saludo, Emilio», «Gracias,» y el nombre debajo) es una persona, con los apellidos que le sigan;
+  «Hola equipo», «Hola CAU» o «Buenos días,» no. Solo en una conversación, además: la firma suelta
+  (una a tres palabras con mayúscula solas en su línea, tras una frase acabada y antes de una línea
+  en blanco o del siguiente que habla) y la fecha sin año ni día de la semana («le llamo el 3 de
+  junio»; nunca la de una norma, «Ley 39/2015, de 1 de octubre»). «Usuario:» al principio de una
+  intervención («Usuario: Hola, no puedo entrar», «Usuario: Necesitamos…») es el que habla, no la
+  etiqueta del nombre de usuario; «Usuario: jgarcia» sigue siéndolo. Los saludos, las siglas de
+  servicio (CAU, Red SARA, VPN, AEAT…), las frases hechas («Dada de alta», «de este correo») y las
+  trazas de error (`System.Web.Services…`) no son personas.
+- **Fechas** (`pii/fechas.py`): además de las numéricas, las escritas con el día de la semana
+  delante («lunes día 1 de junio», «Miércoles 27 de Marzo», «viernes, 5 de jun. de 2026 9:05»), el
+  mes abreviado y la hora («1 jun 2026 11:00») y el año con punto («14 de junio de 2.024»). El día
+  de la semana va con la fecha. «29/9» sin año solo es fecha tras «el», «del», «al», «hasta»,
+  «desde», «antes» o «después», o con el día de la semana: «la proporción es 29/9» no lo es.
+- **Expediente en una frase**: el número que sigue a «expediente», «expedient», «exp.» o «expte.»
+  (con «nº» o «núm.» opcionales) es `CASE_NUMBER` si tiene cinco caracteres o más y al menos cuatro
+  cifras: «el expediente 1586285Z» (con forma de DNI), «expediente nº 2023/00412». «Los expedientes
+  de 2023» no.
+- **Nombres en mayúsculas y apellido en minúscula**: «MARÍA DE LOS LLANOS MORA DOÑATE» (las
+  partículas no cuentan como palabras del nombre), «ALTA DE USUARIO FERNANDO SAN ESTEBAN REMON» (una
+  secuencia larga vale entera si, quitando la cabecera que no es del padrón, se queda en cuatro
+  palabras), «LEÓN MANZANO, PABLO» (el nombre tras la coma va con los apellidos aunque uno de ellos
+  sea también nombre de pila) y «Antonio Minguez carrion» (hasta dos apellidos en minúscula detrás
+  de un nombre, si no son palabras del diccionario). Un organismo («Ayuntamiento», «Ajuntament»,
+  «Diputación», «Ayto.»…) o un cargo («Alcalde», «Secretaria», «Jefa»…) corta el nombre y no lo
+  empieza, y el municipio detrás de «Ayuntamiento de» no es un apellido: en el pie de un PDF la
+  zona llega en una sola línea («…Marta Gisbert Ferrando Ayuntamiento de Albaida»).
+- **Pasaporte entre corchetes**: «[GESDOC 4417203]», la referencia de un sistema entre corchetes,
+  no es un pasaporte; tampoco seis letras o más delante de las cifras.
 - **DNI y NIE válidos**: un DNI o NIE con letra de control válida no se pierde al resolver solapes
   (`_con_documentos_validos`): si no queda dentro de otra entidad, vuelve, y lo que lo pisa se recorta.
 - **Domicilio tras un verbo de residencia**: «reside en C/ dels Tarongers, 3, bajo», «amb domicili

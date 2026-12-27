@@ -1,4 +1,5 @@
 """Textual signature-block PERSON attribution (Fdo. / Signat per / Firmado por)."""
+import pytest
 from app.services.pii.analyzer import PiiAnalyzer
 
 analyzer = PiiAnalyzer()
@@ -77,3 +78,39 @@ def test_el_cargo_detras_de_la_firma_no_entra_en_el_nombre():
     out = _persons("Fdo.: Juan Pérez García Alcalde del Ajuntament de Sueca")
     assert any("Juan Pérez García" in p for p in out)
     assert not any("Ajuntament" in p or "Alcalde" in p for p in out)
+
+
+# Pie de un certificado: en el PDF la zona llega en una sola linea, con los
+# saltos hechos espacios.  El municipio detras de "Ayuntamiento de" no es un
+# apellido y el organismo corta el nombre.  (Datos inventados.)
+_PIE_UNA_LINEA = ("Rosa Lerma Peris | 12345678Z AJUNT. ALBAIDA La Secretaria del Ayuntamiento "
+                  "Marta Gisbert Ferrando Ayuntamiento de Albaida Ayuntamiento de Albaida — "
+                  "Plaça Major, 3, 46860 Albaida Núm. PAD/2019/1234")
+
+
+def test_el_pie_del_certificado_no_hace_una_persona_del_ayuntamiento():
+    out = _persons(_PIE_UNA_LINEA)
+    assert not any("Ayuntamiento" in p or "Albaida" in p for p in out), out
+
+
+def test_el_pie_del_certificado_conserva_las_personas():
+    out = _persons(_PIE_UNA_LINEA)
+    assert "Rosa Lerma Peris" in out
+    assert "Marta Gisbert Ferrando" in out
+
+
+def test_el_pie_del_certificado_con_saltos_de_linea():
+    texto = _PIE_UNA_LINEA.replace(" Marta", "\nMarta").replace(" Ayuntamiento de", "\nAyuntamiento de")
+    out = _persons(texto)
+    assert "Marta Gisbert Ferrando" in out
+    assert not any("Ayuntamiento" in p or "Albaida" in p for p in out), out
+
+
+@pytest.mark.parametrize("organismo", [
+    "Ajuntament de Sueca", "Ayuntamiento de Oliva", "Diputación de Teruel",
+    "Diputació de València", "Ayto. de Torrent", "Ajunt. d'Alzira",
+])
+def test_el_municipio_tras_el_organismo_no_es_un_apellido(organismo):
+    out = _persons(f"La Jefa de Servicio Pilar Soriano Bellver {organismo} {organismo}")
+    assert "Pilar Soriano Bellver" in out
+    assert not any(p != "Pilar Soriano Bellver" for p in out), out

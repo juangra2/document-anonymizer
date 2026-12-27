@@ -81,6 +81,11 @@ _DESPUES = r"(?![^\W\d_])"
 
 _CON_DOS_PUNTOS = re.compile(
     _ANTES + r"(?P<etiqueta>" + ETIQUETA_CONTRASENA + "|" + ETIQUETA_USUARIO + r")" + _DESPUES
+    # Un complemento corto entre la etiqueta y los dos puntos: "Código de acceso
+    # a la reunión:", "Contraseña de la sesión:", "PIN de la llamada:".  Una sola
+    # palabra tras la preposicion y el articulo: una frase larga no es una etiqueta.
+    + r"(?P<complemento>" + _S + r"+(?:a|al|de|del|para|en)(?:" + _S + r"+(?:la|el|los|las|l['’]))?"
+    + _S + r"*[^\W\d_][\w'’\-]{1,24})?"
     # El resto de la linea, sin consumirlo: puede llevar otra etiqueta
     # ("Usuario: jgarcia   Contraseña: X").
     + _S + r"*[:=]" + _S + r"*(?=(?P<resto>[^\r\n]*))", re.IGNORECASE)
@@ -195,6 +200,38 @@ def _sin_diccionario(_: str) -> bool:
     return False
 
 
+# "Usuario:" a secas, el rotulo de quien habla en una conversacion ("Usuario:
+# Buenos días, ...", "Soporte: ...").
+_ES_HABLANTE = re.compile(r"^(?:usuari[oa]?(?:/a)?|user)$", re.IGNORECASE)
+#: Saludos y despedidas: nunca el nombre de usuario ni de nadie.
+CORTESIA = frozenset({
+    "HOLA", "BUENOS", "BUENAS", "BUEN", "DIAS", "TARDES", "NOCHES", "GRACIAS", "MUCHAS", "SALUDOS",
+    "SALUDO", "ATENTAMENTE", "CORDIALMENTE", "UN", "BON", "BONA", "BONES", "DIA", "TARDA", "NIT",
+    "GRACIES", "MOLTES", "SALUTACIONS", "CORDIALMENT", "ADEU", "ADIOS", "HELLO", "HI", "DEAR",
+    "BEST", "REGARDS", "THANKS", "THANK", "KIND", "GOOD", "MORNING", "AFTERNOON",
+})
+
+
+def _es_intervencion(resto: str, en_diccionario: Callable[[str], bool]) -> bool:
+    """Si tras "Usuario:" viene lo que alguien dice y no un valor: varias palabras,
+    y la primera es un saludo o una palabra del diccionario que no es un nombre de
+    pila ("consulta sobre...", "Necesitamos...", "Hola Eva,").  "Usuario: jgarcia"
+    y "Usuario: Marta Gil Soler" siguen siendo un valor."""
+    from app.services.pii import gazetteer
+
+    palabras = resto.split()
+    if len(palabras) < 2:
+        return False
+    primera = palabras[0].strip(_PUNTUACION_FINAL + "!¡?¿")
+    n = gazetteer.normalize(primera)
+    if not n:
+        return False
+    if n in CORTESIA:
+        return True
+    return (primera.isalpha() and n not in gazetteer.given_names()
+            and (_es_comun(primera) or en_diccionario(primera)))
+
+
 def detectar(texto: str, en_diccionario: Callable[[str], bool] | None = None) -> list[PiiEntity]:
     """Credenciales de `texto`: por etiqueta (misma linea o siguiente) y en prosa."""
     en_diccionario = en_diccionario or _sin_diccionario
@@ -207,11 +244,16 @@ def detectar(texto: str, en_diccionario: Callable[[str], bool] | None = None) ->
         tipo, pin = _tipo_de_etiqueta(m.group("etiqueta"))
         linea = texto[texto.rfind("\n", 0, m.start()) + 1:m.start()]
         abre_linea = not re.search(r"[^\W\d_]", linea)
+        if m.group("complemento") and tipo == "USER_ID":
+            continue
         resto, inicio = m.group("resto"), m.start("resto")
         # El valor acaba donde empieza la etiqueta siguiente de la misma linea.
         siguiente = _CON_DOS_PUNTOS.search(texto, inicio, inicio + len(resto))
         if siguiente:
             resto = resto[:siguiente.start() - inicio]
+        if (tipo == "USER_ID" and abre_linea and _ES_HABLANTE.match(m.group("etiqueta"))
+                and _es_intervencion(resto, en_diccionario)):
+            continue
         if not resto.strip():
             # La etiqueta sola: el valor, en la linea siguiente.
             fin = m.end() + len(m.group("resto"))
@@ -262,6 +304,36 @@ def detectar(texto: str, en_diccionario: Callable[[str], bool] | None = None) ->
                      en_diccionario=en_diccionario):
                 a = m.start("valor")
                 añadir(tipo, a, a + len(valor), 0.9)
+    return salida
+
+
+# --- enlaces de reunion -----------------------------------------------------------
+
+# Un enlace de reunion (Zoom, Teams, Meet, Webex...) lleva el identificador de la
+# sala y a veces la contraseña ("pwd=", "passcode="): con el basta para entrar.
+# Es una contraseña, y no solo una web: desmarcando la web sigue tapado.
+_ENLACE_DE_REUNION = re.compile(
+    r"(?i)\bhttps?://(?:[\w\-]+\.)*(?:zoom\.us|zoom\.com|zoomgov\.com|teams\.microsoft\.com|teams\.live\.com"
+    r"|meet\.google\.com|webex\.com|gotomeeting\.com|meet\.goto\.com|whereby\.com|meet\.jit\.si"
+    r"|bluejeans\.com|join\.skype\.com)/[^\s<>()]*[^\s<>().,;:!?]")
+# El trozo de un enlace largo que el correo pasa a la linea siguiente: la linea
+# entera es un solo trozo con forma de enlace (cifras, "=", "%"... o mayusculas
+# y minusculas mezcladas), no una palabra.
+_TROZO_DE_ENLACE = re.compile(r"\r?\n(?P<trozo>[A-Za-z0-9%=&?/_.\-#+~]{4,})(?=[^\S\r\n]*(?:\r?\n|$))")
+
+
+def enlaces_de_reunion(texto: str) -> list[PiiEntity]:
+    salida: list[PiiEntity] = []
+    for m in _ENLACE_DE_REUNION.finditer(texto):
+        salida.append(PiiEntity("PASSWORD", m.start(), m.end(), 0.97, source=FUENTE, text=m.group()))
+        sigue = _TROZO_DE_ENLACE.match(texto, m.end())
+        if sigue:
+            trozo = sigue.group("trozo")
+            if (any(c.isdigit() for c in trozo) or any(c in "=%&/?_" for c in trozo)
+                    or (trozo != trozo.lower() and trozo != trozo.upper() and not trozo.istitle())):
+                a, b = sigue.start("trozo"), sigue.end("trozo")
+                for tipo in ("PASSWORD", "URL"):
+                    salida.append(PiiEntity(tipo, a, b, 0.97, source=FUENTE, text=trozo))
     return salida
 
 

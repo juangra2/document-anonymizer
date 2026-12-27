@@ -114,6 +114,15 @@ combina varias. Lo que una no ve, lo ve otra.
   personales y se dejan a la vista. El filtro los reconoce por estar en el membrete o el pie junto
   al nombre de la institución. Un dato con etiqueta de persona («Domicilio del interesado») nunca
   se aparta.
+- **Conversaciones.** Los tickets de soporte y los correos tienen su propia forma: turnos que
+  empiezan por «Usuario:» o «Soporte:», saludos y despedidas con el nombre de pila («Hola Eva»,
+  «Un saludo, Emilio»), una firma sola en la última línea, citas con el día de la semana («el
+  lunes día 1 de junio») y enlaces de reunión. El nombre tras el saludo se tapa en cualquier
+  texto; la firma suelta y la fecha sin año, solo en un texto con forma de conversación, porque
+  en un acta o una resolución una fecha sin año suele ser la de una norma y una línea suelta con
+  mayúsculas, un título. «Usuario:» al principio de un turno es el que habla, no la etiqueta de un
+  nombre de usuario, y un enlace de Zoom o Teams se tapa entero, como una contraseña: quien lo
+  tiene entra en la reunión.
 - **Tolerancia a los errores del OCR.** Al leer un escaneo, el programa confunde a veces letras y
   cifras: lee la «B» final de un DNI como un «8», o la «O» de un IBAN como un «0». Esas confusiones
   típicas se tienen en cuenta: «48291736 8» tras la etiqueta «DNI» se reconoce como DNI porque el
@@ -659,6 +668,11 @@ las decisiones técnicas del despliegue, en la [referencia técnica](referencia_
 - **Cargos que firman, pendiente de decisión.** Hoy se tachan como cualquier nombre. Si se decide
   dejarlos visibles, tendrá que ser con una regla que distinga cargo de particular, no por la
   posición en la página.
+- **Tickets de soporte.** Un apellido común escrito en minúscula detrás del nombre («Antonio
+  Ferrer lopez») no se une al nombre, porque «lopez» es también palabra del diccionario; uno raro
+  sí («Antonio Minguez carrion»). La ciudad detrás de la hora de una cita («1 jun 2026 11:00
+  Madrid») no se tapa. La firma suelta y la fecha sin año ni día de la semana solo se tapan en un
+  texto con forma de conversación: en otro documento se quedan como antes.
 - **Lugar de nacimiento.** Solo se reconoce cuando va tras su etiqueta («Lugar de nacimiento:»).
 - **Rótulos tachados de más.** Cuando un rótulo sin dos puntos va seguido del dato en la línea de
   debajo («NIF / DNI del titular» y el número debajo), puede tacharse también parte del rótulo. Se

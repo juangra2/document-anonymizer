@@ -27,7 +27,7 @@ from app.services.pii.institution_filter import PUBLIC_INSTITUTION_RE as _PUBLIC
 from presidio_analyzer import AnalyzerEngine, RecognizerRegistry
 from presidio_analyzer.nlp_engine import NlpEngineProvider
 
-from app.services.pii import credenciales, gazetteer
+from app.services.pii import conversacion, credenciales, fechas, gazetteer
 from app.services.pii.models import PiiEntity
 from app.services.pii.recognizers_es import build_spanish_pattern_recognizers
 from app.services.pii.validators_es import DNI_LETTERS, is_valid_spanish_iban
@@ -1124,6 +1124,9 @@ SOURCE_PRIORITY = {
     # span parcial que a veces devuelve el NER ("Luis Prados" vs
     # "Luis Prados de la Guardia").
     "gazetteer_person": 2,
+    # Nombre de pila tras un saludo o una despedida (pii/conversacion.py): gana al
+    # span del padron o del NER que se lleva el saludo ("Hola Nuria").
+    "conversacion": 3,
     "presidio": 1,
 }
 
@@ -1420,6 +1423,19 @@ _CASE_FILE_NUMBER_RE = re.compile(
     r"(?P<value>[A-Z]-\d{4,6}-\d{4}-\d{4,8}(?:-\d{2})?)"
 )
 
+# Un codigo tras la palabra "expediente" en una frase ("en el expediente
+# 1586285Z", "exp. 58213-B"): el numero de expediente, aunque tenga forma de DNI
+# sin serlo.  Con cuatro cifras como poco: "el expediente 2023" no es un codigo.
+_EXPEDIENTE_EN_PROSA_RE = re.compile(
+    r"(?i)(?<![\w])(?:expediente|expedient|exp\.|expte\.?|expdte\.?)(?![\w])"
+    r"(?:[^\S\r\n]+(?:n\.?[ºo°]\.?|n[úu]m\.?|n[úu]mero))?[^\S\r\n]+"
+    r"(?P<value>[A-Z0-9][A-Z0-9/\-_.]*[A-Z0-9])(?![\w/])"
+)
+# Un codigo de documento entre corchetes ("[GESDOC 4417203]") o una palabra de
+# seis letras delante de las cifras no son un pasaporte: la serie de un
+# pasaporte tiene dos o tres letras.
+_PASAPORTE_EN_CORCHETES_RE = re.compile(r"\[[^\S\r\n]*$")
+
 # Residential dwelling marker (floor + door): the strongest "personal address"
 # signal; an institution does not give a floor and door.  When present, the
 # institutional-context guards below never fire.
@@ -1584,7 +1600,8 @@ def presentado_como_persona(texto: str, inicio: int) -> bool:
     """Si lo que empieza en `inicio` va tras un tratamiento ("Sr. Mas") o tras
     un rotulo en la misma linea ("Nombre: Sola", "Solicitante:⇥Mas Sola")."""
     linea = texto[:inicio].rsplit("\n", 1)[-1]
-    return bool(_TRATAMIENTO_DELANTE_RE.search(linea) or re.search(r":[^\S\r\n]*$", linea))
+    return bool(_TRATAMIENTO_DELANTE_RE.search(linea) or re.search(r":[^\S\r\n]*$", linea)
+                or conversacion.presentado(texto, inicio))
 
 
 # Un identificador con guiones bajos (NER_USE_GPU, HOST_PORT): nunca una persona.
@@ -1596,7 +1613,48 @@ _FICHERO_CON_EXTENSION_RE = re.compile(
 # Detectores que ya leen el rotulo de la persona: lo suyo no se descarta por ser
 # una palabra comun ("Nombre: Sola").
 _FUENTES_CON_ROTULO = {"labeled_field", "no_colon_labeled_field", "form_label", "role_table_row",
-                       "case_table_row"}
+                       "case_table_row", "conversacion"}
+
+
+# Lo que el modelo de lenguaje o el padron toman a veces por una persona en un
+# ticket o un correo (pii/conversacion.py y tests/test_tickets_soporte.py):
+#  - un trozo de codigo: "System.Web.Services", "SoapHttpClientProtocol",
+#    "ReadResponse(SoapClientMessage";
+_CODIGO_RE = re.compile(r"[A-Za-z]{2,}(?:\.[A-Za-z]{2,}){2,}|[a-z][A-Z][a-z]+[A-Z]|\w\(")
+#  - las siglas de un servicio o un organismo en mayusculas ("CAU", "CAU de la
+#    Diputación de Albacete") y "Red SARA" (SARA, sola, si es un nombre);
+_SIGLAS_DE_SERVICIO = frozenset({
+    "CAU", "CPD", "VPN", "TIC", "OAC", "SAC", "AEAT", "FNMT", "TGSS", "INSS", "SEPE", "DGT", "ORVE",
+    "GEISER", "SICRES", "SII", "ERP", "CRM", "LDAP", "SMTP", "IMAP", "SFTP", "SSL", "TLS", "DNIE", "SAP",
+})
+_RED_SARA_RE = re.compile(r"(?i)\bred[^\S\r\n]+sara\b")
+#  - una frase hecha de palabras de frase sin ningun nombre de pila: saludos y
+#    despedidas ("Buenos días", "Best regards"), "Dada de alta", "de este correo".
+_PALABRAS_DE_TRAMITE = frozenset({"DADA", "DADO", "DADAS", "DADOS", "ALTA", "BAJA", "CORREO", "MENSAJE"})
+
+
+@functools.lru_cache(maxsize=1)
+def _palabras_de_frase() -> frozenset[str]:
+    from spacy.lang.ca.stop_words import STOP_WORDS as CA
+    from spacy.lang.es.stop_words import STOP_WORDS as ES
+
+    return (frozenset(gazetteer.normalize(w) for w in ES | CA) | credenciales.CORTESIA
+            | _PALABRAS_DE_TRAMITE)
+
+
+def _no_es_una_persona_de_ticket(valor: str) -> bool:
+    if _CODIGO_RE.search(valor) or _RED_SARA_RE.search(valor):
+        return True
+    palabras = re.findall(r"[^\W\d_]+", valor)
+    if any(p.isupper() and gazetteer.normalize(p) in _SIGLAS_DE_SERVICIO for p in palabras):
+        return True
+    normal = [gazetteer.normalize(p) for p in palabras if p.lower() not in PiiAnalyzer._NAME_PARTICLES]
+    if not normal:
+        return False
+    if all(n in credenciales.CORTESIA for n in normal):
+        return True
+    return (all(n in _palabras_de_frase() for n in normal)
+            and not any(n in gazetteer.given_names() for n in normal))
 
 
 def _no_es_lo_que_parece(e: PiiEntity, text: str) -> bool:
@@ -1612,6 +1670,11 @@ def _no_es_lo_que_parece(e: PiiEntity, text: str) -> bool:
         # "Usuari Contrasenya" en la cabecera de una tabla.
         if any(gazetteer.normalize(p) in credenciales.PALABRAS_DE_ETIQUETA
                for p in re.split(r"[\s'’]+", valor)):
+            return True
+        # Con un tratamiento delante ("Sra. Dña. Mas Sola") es una persona aunque sus
+        # apellidos sean palabras de frase; un rotulo no basta ("Usuario: Buenos días").
+        if (e.source in ("presidio", "gazetteer_person") and _no_es_una_persona_de_ticket(valor)
+                and not _TRATAMIENTO_DELANTE_RE.search(text[:e.start].rsplit("\n", 1)[-1])):
             return True
         return (len(valor.split()) == 1 and es_palabra_comun(valor)
                 and e.source not in _FUENTES_CON_ROTULO and not presentado_como_persona(text, e.start))
@@ -1781,6 +1844,7 @@ class PiiAnalyzer:
         entities.extend(self._detect_no_colon_labeled_fields(text, mode=mode))
         # Usuario y contraseña: por su etiqueta, en prosa y bajo su columna.
         entities.extend(credenciales.detectar_en(text, context_text, self._en_diccionario))
+        entities.extend(credenciales.enlaces_de_reunion(text))
         entities.extend(credenciales.celdas_de_credenciales(text, context_text))
         entities.extend(self._detect_case_table_rows(text))
         entities.extend(self._detect_role_table_rows(text))
@@ -1788,11 +1852,15 @@ class PiiAnalyzer:
         entities.extend(self._detect_direccion_en_prosa(text))
         entities.extend(self._detect_signature_block_names(text))
         entities.extend(self._detect_greeting_names(text))
+        # Saludos, despedidas y firmas de una conversacion (pii/conversacion.py).
+        entities.extend(conversacion.detectar(text))
         entities.extend(self._detect_person_filenames(text))
         if settings.gazetteer_person:
             entities.extend(self._detect_gazetteer_person_names(text))
 
         entities.extend(self._detect_direct_regex(text, mode=mode))
+        # Fechas en otras formas: sin año, mes abreviado, dia de la semana (pii/fechas.py).
+        entities.extend(fechas.detectar(text))
         entities.extend(self._detect_ocr_iban(text))
         entities.extend(self._detect_dni_letra_ocr(text))
         entities.extend(self._detect_correo_estropeado(text))
@@ -1819,6 +1887,7 @@ class PiiAnalyzer:
         # proyecto: "NER_USE_GPU", "Para", "referencia_tecnica.md").  Ver
         # tests/test_palabras_comunes.py.
         entities = [e for e in entities if not _no_es_lo_que_parece(e, text)]
+        entities = [self._con_apellido_en_minuscula(e, text) for e in entities]
 
         # Los tipos desactivados se quitan ANTES de resolver solapes.  La fusión
         # se queda con un único span por solape y descarta el resto; si un tipo
@@ -1872,6 +1941,27 @@ class PiiAnalyzer:
             counts[entity.entity_type] += 1
 
         return dict(counts)
+
+    def _con_apellido_en_minuscula(self, e: PiiEntity, text: str) -> PiiEntity:
+        """El apellido escrito en minuscula tras un nombre ("Antonio Ferrer
+        gisbert"): hasta dos palabras del padron que no sean palabras comunes ni
+        del diccionario ("Antonio Ferrer llama" no; "lopez" o "navarro", que
+        estan en el diccionario, tampoco).  Ver tests/test_tickets_soporte.py."""
+        if e.entity_type != "PERSON" or len(text[e.start:e.end].split()) < 2:
+            return e
+        fin = e.end
+        for _ in range(2):
+            m = re.match(r"[^\S\r\n]+([a-záéíóúñüàèòïç]{3,})(?![\w])", text[fin:])
+            if not m:
+                break
+            n = gazetteer.normalize(m.group(1))
+            if (n not in gazetteer.surnames() or n in _palabras_comunes()
+                    or self._en_diccionario(m.group(1))):
+                break
+            fin += m.end()
+        if fin == e.end:
+            return e
+        return PiiEntity(e.entity_type, e.start, fin, e.score, source=e.source, text=text[e.start:fin])
 
     def _detect_ner_entities(
         self,
@@ -2308,6 +2398,29 @@ class PiiAnalyzer:
         "CONSELLERA", "DIRECTOR", "DIRECTORA", "JEFE", "JEFA", "CAP",
     }
 
+    # Organismos: cortan un nombre y no lo empiezan, y la palabra que les sigue
+    # ("Ayuntamiento de Albaida", "Ajunt. d'Alzira") es el municipio, no un
+    # apellido.  En el pie de un PDF la zona llega en una sola linea:
+    # "…Marta Gisbert Ferrando Ayuntamiento de Albaida Ayuntamiento de Albaida".
+    _ORGANISMOS = frozenset({
+        "AYUNTAMIENTO", "AJUNTAMENT", "AYTO", "AJUNT", "DIPUTACION", "DIPUTACIO",
+        "CONSELLERIA", "CONSEJERIA", "GENERALITAT", "MINISTERIO", "UNIVERSIDAD",
+        "UNIVERSITAT", "JUZGADO", "JUTJAT", "MANCOMUNIDAD", "MANCOMUNITAT",
+        "CABILDO", "DELEGACION", "SUBDELEGACION",
+    })
+    # Cargos: igual que un organismo, cortan el nombre y no lo empiezan
+    # ("Fdo.: Juan Pérez García Alcalde del Ajuntament de Sueca").
+    _CARGOS = frozenset({
+        "ALCALDE", "ALCALDESA", "TENIENTE", "TINENT", "CONCEJAL", "CONCEJALA",
+        "REGIDOR", "REGIDORA", "SECRETARIO", "SECRETARIA", "SECRETARI",
+        "INTERVENTOR", "INTERVENTORA", "TESORERO", "TESORERA", "PRESIDENTE",
+        "PRESIDENTA", "VICEPRESIDENTE", "VICEPRESIDENTA", "DIPUTADO", "DIPUTADA",
+        "CONSELLER", "CONSELLERA", "DIRECTOR", "DIRECTORA", "JEFE", "JEFA",
+    })
+    _TRAS_ORGANISMO_RE = re.compile(
+        r"(?:\.?[^\S\r\n]*(?:de|del|dels|d['’])(?:[^\S\r\n]+(?:la|las|los|les|el)\b)?|\.)[^\S\r\n]*",
+        re.IGNORECASE)
+
     @staticmethod
     def _detect_gazetteer_person_names(text: str) -> list[PiiEntity]:
         """Nombres propios en texto corrido avalados por el gazetteer INE.
@@ -2322,7 +2435,10 @@ class PiiAnalyzer:
         from app.services.pii import gazetteer
 
         entities: list[PiiEntity] = []
-        matches = list(PiiAnalyzer._CAP_WORD_RE.finditer(text))
+        # Las particulas en mayusculas ("MARÍA DE LOS ÁNGELES") son particulas, no
+        # palabras del nombre: contadas como palabras, el nombre pasaba de cuatro.
+        matches = [m for m in PiiAnalyzer._CAP_WORD_RE.finditer(text)
+                   if m.group().lower() not in PiiAnalyzer._NAME_PARTICLES]
         i = 0
         tras_rotulo = False
         while i < len(matches):
@@ -2333,6 +2449,18 @@ class PiiAnalyzer:
                 tras_rotulo = gazetteer.normalize(matches[i].group()) in ("NOMBRE", "NOM")
                 i += 1
                 continue
+            # Un saludo tampoco ("Hola Nuria", "Hola CAU"): HOLA esta en el padron.
+            if gazetteer.normalize(matches[i].group()) in credenciales.CORTESIA:
+                i += 1
+                continue
+            # Ni un organismo o un cargo, ni el municipio que sigue al organismo.
+            if gazetteer.normalize(matches[i].group()) in PiiAnalyzer._ORGANISMOS | PiiAnalyzer._CARGOS:
+                i += 1
+                continue
+            if i and gazetteer.normalize(matches[i - 1].group()) in PiiAnalyzer._ORGANISMOS \
+                    and PiiAnalyzer._TRAS_ORGANISMO_RE.fullmatch(text[matches[i - 1].end():matches[i].start()]):
+                i += 1
+                continue
             # Una palabra con cifras ("Y2654193F", "ES08") no es de un nombre:
             # en una fila de tabla sigue al nombre el NIE y la cuenta.
             if any(c.isdigit() for c in matches[i].group()):
@@ -2341,8 +2469,12 @@ class PiiAnalyzer:
             # Construir la secuencia contigua de palabras capitalizadas.
             run = [matches[i]]
             j = i + 1
-            while j < len(matches) and len(run) < 6:
+            while j < len(matches) and len(run) < 12:
                 if gazetteer.normalize(matches[j].group()) in PiiAnalyzer._NAME_TOKEN_STOP:
+                    break
+                if gazetteer.normalize(matches[j].group()) in credenciales.CORTESIA:
+                    break
+                if gazetteer.normalize(matches[j].group()) in PiiAnalyzer._ORGANISMOS | PiiAnalyzer._CARGOS:
                     break
                 if any(c.isdigit() for c in matches[j].group()):
                     break
@@ -2354,7 +2486,7 @@ class PiiAnalyzer:
                 if "\n" in between or "\r" in between or "\t" in between:
                     break
                 if joined and not all(
-                    w in PiiAnalyzer._NAME_PARTICLES for w in joined
+                    w.lower() in PiiAnalyzer._NAME_PARTICLES for w in joined
                 ):
                     break
                 if not joined and between != " " and between != "":
@@ -2362,6 +2494,16 @@ class PiiAnalyzer:
                         break
                 run.append(matches[j])
                 j += 1
+            # Una secuencia larga solo vale entera si, sin la cabecera que no es
+            # del padron, se queda en un nombre ("ALTA USUARIO FERNANDO SAN
+            # ESTEBAN REMON"): antes se cortaba a las seis palabras y el ultimo
+            # apellido quedaba fuera.  Si no, como siempre: las seis primeras.
+            if len(run) > 6:
+                cabeza = next((k for k, m in enumerate(run)
+                               if gazetteer.is_person_token(gazetteer.normalize(m.group()))), len(run))
+                if len(run) - cabeza > 4:
+                    run = run[:6]
+                    j = i + 6
 
             if len(run) == 1 and tras_rotulo:
                 # "NOM / NOMBRE PEDRO": un nombre de pila del padron, en la
@@ -2410,16 +2552,17 @@ class PiiAnalyzer:
                         # En mayusculas no hay inicial que delate un nombre:
                         # "AYUDA AL ALQUILER" tiene un apellido (AYUDA) y un
                         # nombre (AL).  Hace falta un nombre de pila de 3 letras
-                        # o mas, o, si son solo apellidos, el nombre tras una
-                        # coma ("NAVARRO GIL, TERESA").
+                        # o mas, o el nombre tras una coma ("NAVARRO GIL, TERESA").
+                        # El nombre tras la coma va con los apellidos aunque uno
+                        # de ellos sea tambien nombre de pila ("LEÓN MANZANO,
+                        # PABLO", "GÓMEZ ARNAU, LUIS").
                         pila = any(len(t) >= 3 and t in gazetteer.given_names()
                                    and t not in PiiAnalyzer._COMMON_WORD_NAMES for t in subn)
-                        if not pila:
-                            detras = re.match(r",[^\S\r\n]*([A-ZÁÉÍÓÚÑÜÀÈÒÏÇ]{3,})\b", text[fin:])
-                            if detras and gazetteer.normalize(detras.group(1)) in gazetteer.given_names():
-                                fin += detras.end()
-                            else:
-                                strong_hit = False
+                        detras = re.match(r",[^\S\r\n]*([A-ZÁÉÍÓÚÑÜÀÈÒÏÇ]{3,})\b", text[fin:])
+                        if detras and gazetteer.normalize(detras.group(1)) in gazetteer.given_names():
+                            fin += detras.end()
+                        elif not pila:
+                            strong_hit = False
                     if (
                         ine_hits >= 2
                         and has_surname
@@ -2560,6 +2703,11 @@ class PiiAnalyzer:
                 # Guard: a real passport/document number has no lowercase letters.
                 if entity_type == "PASSPORT" and value != value.upper():
                     continue
+                if entity_type == "PASSPORT" and (
+                        sum(c.isalpha() for c in value) >= 6
+                        or (_PASAPORTE_EN_CORCHETES_RE.search(text[max(0, start - 3):start])
+                            and text[end:end + 1] == "]")):
+                    continue
 
                 if PiiAnalyzer._looks_like_false_positive(entity_type, value):
                     continue
@@ -2587,6 +2735,11 @@ class PiiAnalyzer:
                     source="deterministic_regex",
                 )
             )
+        for match in _EXPEDIENTE_EN_PROSA_RE.finditer(text):
+            valor = match.group("value")
+            if len(valor) >= 5 and sum(c.isdigit() for c in valor) >= 4:
+                entities.append(PiiEntity("CASE_NUMBER", match.start("value"), match.end("value"), 0.85,
+                                          source="deterministic_regex"))
 
         return entities
 
