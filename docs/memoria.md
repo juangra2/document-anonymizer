@@ -638,6 +638,15 @@ formatos reales de teléfonos y direcciones, sin tomar por dato ninguna de 23 tr
 números de expediente…), y en documentos construidos con lo más difícil (copias de DNI giradas,
 con sellos, dentro de expedientes).
 
+**Otro detector: Presidio de serie** (28-12-2026). Se probó Presidio tal como viene, sin nuestras
+capas, como posible detector alternativo, con el mismo evaluador y los mismos corpus que c13. En los
+PDF digitales su F1 queda entre 0,37 y 0,40, frente a 0,956, y deja a la vista entre el 26 % y el
+56 % de los datos. No tiene direcciones, fecha de nacimiento, expedientes ni la mayoría de
+identificadores españoles, y toma muchos organismos, cargos y textos en mayúsculas por personas.
+Ni con el modelo grande de spaCy (`es_core_news_lg`) ni con uno de transformers mejora; el modelo
+grande dentro de nuestra pipeline tampoco mejora c13 (0,955) y añade 600 MB. No se adopta.
+Detalle y diseño de cómo sería la opción: [`evaluation/presidio/LEEME.md`](../evaluation/presidio/LEEME.md).
+
 El informe de calidad completo, para quien no ha seguido el trabajo, está en
 [`evaluation/informe_final.html`](../evaluation/informe_final.html).
 

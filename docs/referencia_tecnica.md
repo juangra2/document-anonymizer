@@ -1042,6 +1042,7 @@ concluyente (no se encuentra ni en la entrada, o está bajo una página en negro
 | `python -m evaluation.rebuild_report RESULTADOS.json INFORME.html` | Regenera el HTML de una corrida |
 | `python -m evaluation.informe_final` | Regenera `evaluation/informe_final.html` desde `evaluation/reference/c13/` |
 | `python -m evaluation.comprobar_metadatos SALIDA.pdf` | Comprobación de metadatos con ExifTool y qpdf |
+| `python -m evaluation.presidio.medir --config C` | Prueba de Presidio de serie como detector alternativo, puntuada como c13 (ver `evaluation/presidio/LEEME.md`) |
 
 **Referencias bajo seguimiento**:
 
