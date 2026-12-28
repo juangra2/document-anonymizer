@@ -638,17 +638,65 @@ formatos reales de teléfonos y direcciones, sin tomar por dato ninguna de 23 tr
 números de expediente…), y en documentos construidos con lo más difícil (copias de DNI giradas,
 con sellos, dentro de expedientes).
 
-**Otro detector: Presidio de serie** (28-12-2026). Se probó Presidio tal como viene, sin nuestras
-capas, como posible detector alternativo, con el mismo evaluador y los mismos corpus que c13. En los
-PDF digitales su F1 queda entre 0,37 y 0,40, frente a 0,956, y deja a la vista entre el 26 % y el
-56 % de los datos. No tiene direcciones, fecha de nacimiento, expedientes ni la mayoría de
-identificadores españoles, y toma muchos organismos, cargos y textos en mayúsculas por personas.
-Ni con el modelo grande de spaCy (`es_core_news_lg`) ni con uno de transformers mejora; el modelo
-grande dentro de nuestra pipeline tampoco mejora c13 (0,955) y añade 600 MB. No se adopta.
-Detalle y diseño de cómo sería la opción: [`evaluation/presidio/LEEME.md`](../evaluation/presidio/LEEME.md).
-
 El informe de calidad completo, para quien no ha seguido el trabajo, está en
 [`evaluation/informe_final.html`](../evaluation/informe_final.html).
+
+### Detectores alternativos evaluados
+
+En diciembre de 2026 se estudiaron dos detectores que podrían ofrecerse como alternativa en la
+interfaz.  Ninguno se adopta.  El servicio sigue con `es_core_news_md` y todas sus capas.
+
+**Redact (Desert Ant Labs)** se descartó sin medirlo, por la licencia:
+- no es libre, y hay que aceptar un contrato al descargarlo;
+- llama a su servidor de licencias;
+- el uso sin red y por lotes exige un contrato aparte;
+- no tiene valenciano ni catalán.
+
+**Presidio de serie** se midió con el mismo evaluador y los mismos corpus que c13, sobre el
+texto plano de cada documento.  Se probaron todos los reconocedores que Presidio trae para
+castellano con tres modelos de NER:
+- `es_core_news_md`, el actual;
+- `es_core_news_lg`, el grande de spaCy;
+- `Davlan/xlm-roberta-base-ner-hrl`, de transformers.
+
+«Nuestro analizador» es el del servicio sobre ese mismo texto, la comparación justa.  En los PDF
+digitales:
+
+| Configuración | F1 por valor | Datos tapados | ms por documento | Memoria |
+|---|---|---|---|---|
+| **c13** (servicio completo) | **0,956** | — | — | — |
+| Nuestro analizador, mismo texto | 0,873 | 93,9 % | 121 | 981 MB |
+| Presidio + `es_core_news_md` | 0,392 | 53,3 % | 71 | 1.245 MB |
+| Presidio + `es_core_news_lg` | 0,368 | 54,3 % | 74 | 1.797 MB |
+| Presidio + transformers | 0,403 | 43,9 % | 738 | 1.983 MB |
+
+Datos tapados en los demás corpus, aunque el tipo no coincida.  c13 los tapa todos en los cinco:
+
+| Corpus | Nuestro analizador | Presidio + `md` | Presidio + `lg` | Presidio + transformers |
+|---|---|---|---|---|
+| Word | 90,2 % | 52,9 % | 51,0 % | 45,1 % |
+| Excel | 98,2 % | 73,3 % | 71,0 % | 51,1 % |
+| CSV | 97,4 % | 73,7 % | 74,2 % | 52,1 % |
+| Texto | 100 % | 60,8 % | 60,8 % | 56,9 % |
+| JSON | 89,4 % | 63,1 % | 64,4 % | 46,2 % |
+
+Por qué no se sigue:
+- **Le faltan tipos.**  Presidio no tiene direcciones, código postal, fecha de nacimiento,
+  expedientes, NSS, pasaporte, CIF ni matrículas.
+- **Personas.**  Su F1 en personas queda entre 0,47 y 0,52, frente a 0,890.  Toma por personas
+  organismos, cargos y textos en mayúsculas.
+- **Valenciano.**  Con los modelos de spaCy, en los documentos en valenciano solo el 27 % de lo
+  que marca como persona lo es.
+- **Lo que hace bien ya lo hacemos.**  Solo iguala o mejora un poco a c13 en DNI y NIE.
+- **Modelo grande.**  Como `es_core_news_lg` mejoraba algo las personas, se midió también
+  nuestra pipeline completa con él.  El PDF digital baja de 0,9556 a 0,9548 y 10 contratos pasan
+  a pedir revisión manual.  En Word tapa un texto que no es un dato.  Los demás corpus quedan
+  igual, y la imagen crecería 600 MB.
+
+Si se vuelve a buscar otro detector, lo que valdría la pena probar es un NER entrenado en
+catalán (`projecte-aina/roberta-base-ca-v2-cased-ner`, Apache-2.0), añadido a nuestras capas.
+El script para repetir la prueba, qué hay que descargar y el diseño de cómo sería la opción en
+la interfaz están en [`evaluation/presidio/LEEME.md`](../evaluation/presidio/LEEME.md).
 
 ---
 

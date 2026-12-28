@@ -4,12 +4,26 @@ Fase de prueba, diciembre de 2026: ¿sirve Presidio «tal como viene», sin nues
 detector que se pueda elegir en la interfaz?  Nada de esta carpeta cambia el servicio: el
 comportamiento por defecto sigue siendo el de c13 (`es_core_news_md` más todas nuestras capas).
 
-Resultado y recomendación: ver [Resultados](#resultados) y [Fase 2](#fase-2-diseño-sin-implementar).
+**Decisión (28-12-2026): no se sigue con la fase 2.  El servicio se queda con
+`es_core_news_md`.**  Los modelos descargados y los resultados se borraron; esta carpeta guarda
+solo el script (`medir.py`) y este documento, para poder repetir la prueba.  Resultados y
+motivos: [Resultados](#resultados); el diseño de la opción, como referencia:
+[Fase 2](#fase-2-diseño-sin-implementar).
 
-## Cómo se ejecuta
+## Qué hay que instalar y descargar
 
-Los modelos van en `data/model/`, que no se sube al repositorio, y se cargan sin red
-(`HF_HUB_OFFLINE=1`):
+**Paquetes de Python:** ninguno.  Todo lo que usa el script ya está en `docker/requirements.txt`
+(`presidio_analyzer`, `spacy`, `transformers`, `spacy-huggingface-pipelines`, `huggingface_hub`,
+`PyMuPDF`, `openpyxl` y `psutil`).  No hace falta `sentencepiece` si se descarga el
+`tokenizer.json` como se indica abajo.
+
+**Corpus:** los PDF digitales del generador en `../corpus-generator/output/pdfs` y `labels`,
+y los corpus de `evaluation/{word,excel,csv,texto,json}/corpus/`.  La configuración d) compara
+además con `evaluation/reference/c13/`.  Nada de `data/samples/`.
+
+**Modelos**, solo para b), c) y d): en `data/model/`, que no se sube al repositorio.  Se cargan
+sin red (`HF_HUB_OFFLINE=1`).  Antes de descargarlos, comprobar que la licencia sigue siendo la
+de la tabla de modelos:
 
 ```bash
 # es_core_news_lg 3.8.0 (GPL-3.0, 568 MB): la rueda de spaCy, descomprimida
@@ -27,32 +41,40 @@ hf download FacebookAI/xlm-roberta-base tokenizer.json --local-dir tmp
 mv tmp/tokenizer.json data/model/xlm-roberta-base-ner-hrl/
 ```
 
+Sin los modelos, b), c) y d) se paran avisando de qué falta.
+
+## Cómo se ejecuta
+
+Los resultados salen en `evaluation/presidio/resultados/`, que no se sube al repositorio.
+En CPU, a), b) y `nuestro` tardan unos minutos; c), unos 5 (738 ms por PDF); d), unos 20
+(2,4 s por PDF más las lecturas), y necesita el puerto 8000 libre.
+
 ```bash
-python -m evaluation.presidio.medir --config nuestro        # a la vez que las demas, el mismo texto
-python -m evaluation.presidio.medir --config presidio_md    # a) de serie con es_core_news_md
-python -m evaluation.presidio.medir --config presidio_lg    # b) de serie con es_core_news_lg
-python -m evaluation.presidio.medir --config presidio_trf   # c) de serie con transformers
-python -m evaluation.presidio.analisis                      # tablas y ejemplos -> resultados/informe.md
-python -m evaluation.presidio.pipeline_completa --modelo lg # d) nuestra pipeline con otro modelo
+python -m evaluation.presidio.medir detector --config nuestro       # el mismo texto, con nuestro analizador
+python -m evaluation.presidio.medir detector --config presidio_md   # a) de serie con es_core_news_md
+python -m evaluation.presidio.medir detector --config presidio_lg   # b) de serie con es_core_news_lg
+python -m evaluation.presidio.medir detector --config presidio_trf  # c) de serie con transformers
+python -m evaluation.presidio.medir informe                         # tablas y ejemplos -> resultados/informe.md
+python -m evaluation.presidio.medir pipeline --modelo lg            # d) nuestra pipeline con otro modelo
 ```
 
-- `corpus.py` saca el texto plano de cada corpus: PDF digital (PyMuPDF, por página), Word
+`--corpus word,excel` y `--limite N` sirven para una prueba corta.  Qué hace cada parte del script:
+
+- `corpus` saca el texto plano de cada corpus: PDF digital (PyMuPDF, por página), Word
   (cada párrafo de cuerpo, cabeceras, pies, notas y comentarios), Excel (una línea por fila,
   celdas separadas por tabuladores), CSV, texto y JSON (el fichero tal cual).  El ground truth
   es el de c13: las etiquetas del generador para los PDF y `etiquetas.json` para los demás.
-- `medir.py` puntúa con `evaluation.metrics.evaluate_document`, el mismo evaluador de c13, con
+- `detector` puntúa con `evaluation.metrics.evaluate_document`, el mismo evaluador de c13, con
   las mismas exclusiones.  Los resultados salen con el formato de c13, así que también se
   comparan con `python -m evaluation.comparar_eval`.
 - `nuestro` es nuestro analizador sobre ese mismo texto plano.  Es la comparación justa con
   Presidio.  c13 es el servicio completo, que además separa zonas, lee QR e imágenes y conoce
   el formato (celdas, claves de JSON, columnas de CSV): por eso queda por encima de `nuestro`.
-- `pipeline_completa.py` arranca el servicio con `NER_SPACY_MODEL` o `NER_ENGINE` en su entorno
+- `pipeline` arranca el servicio con `NER_SPACY_MODEL` o `NER_ENGINE` en su entorno
   (variables que el servicio ya lee; ni `.env` ni `app/` cambian) y mide como c13.  Las
   lecturas escriben encima de las de c13 en `evaluation/<corpus>/`: el script las guarda antes
-  y las restaura al acabar.
-
-Dependencias: ninguna nueva en `docker/requirements.txt`.  Solo hace falta `psutil`, que ya
-estaba en el entorno, para medir la memoria.
+  y las restaura al acabar, pase lo que pase.
+- `informe` escribe las tablas frente a c13 y los ejemplos.
 
 ## Investigación (Presidio 2.2.362)
 
@@ -114,7 +136,7 @@ cada trozo.  Nuestros documentos mezclan castellano y valenciano en la misma pá
 
 ## Tabla de tipos
 
-Lo que devuelve Presidio, en nuestros tipos (`detectores.TIPOS`):
+Lo que devuelve Presidio, en nuestros tipos (`TIPOS` en `medir.py`):
 
 | Presidio | Nuestro tipo | Nota |
 |---|---|---|
@@ -130,7 +152,7 @@ Lo que devuelve Presidio, en nuestros tipos (`detectores.TIPOS`):
 ## Resultados
 
 Medido el 28-12-2026 frente a c13, en CPU (ninguna configuración usa la GPU para el NER).
-El detalle completo, con los ejemplos, se regenera en `resultados/informe.md`.
+El detalle completo, con los ejemplos, se regenera con `medir informe`.
 
 ### a), b) y c): Presidio de serie
 
@@ -248,7 +270,7 @@ Presidio de serie no lo es.
 
 ## Fase 2 (diseño, sin implementar)
 
-Por si se decide ofrecerlo igualmente.
+No se implementa: queda como referencia por si se retoma la idea.
 
 **En la interfaz y la API:**
 - Un selector «Detector» junto a las casillas de tipos, con dos valores:
