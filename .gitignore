@@ -119,3 +119,6 @@ evaluation/json/
 
 # Resultados de la prueba de Presidio de serie (evaluation/presidio/medir.py)
 evaluation/presidio/resultados/
+
+# Contexto enmascarado de la evaluación de los tickets reales: no se sube
+tickets/
