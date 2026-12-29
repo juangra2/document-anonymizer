@@ -83,6 +83,9 @@ MARCADORES = {
     "MEDICAL_ID": "Nº SANITARIO", "POLICY_NUMBER": "Nº PÓLIZA", "USER_ID": "USUARIO",
     "PASSWORD": "CONTRASEÑA",
     "IP_ADDRESS": "IP", "URL": "WEB", "QR_CODE": "CÓDIGO QR",
+    # Las filas de tabla de cargos y de expedientes son tipos internos: lo que
+    # tapan es el nombre de quien ocupa el cargo o los datos del interesado.
+    "ROLE_TABLE_ROW": "NOMBRE", "CASE_TABLE_ROW": "DATO",
 }
 OBJETO_ELIMINADO = "[OBJETO ELIMINADO]"
 IMAGEN_ELIMINADA = "[IMAGEN ELIMINADA]"
@@ -98,7 +101,10 @@ _COMENTARIOS = ("word/comments.xml", "word/commentsExtended.xml", "word/comments
 
 
 def marcador(tipo: str) -> str:
-    return f"[{MARCADORES.get(tipo, tipo.replace('_', ' '))}]"
+    """El marcador legible de un tipo.  Un tipo sin marcador propio sale como
+    "[DATO]": el nombre interno de un tipo ("[ROLE TABLE ROW]") nunca llega a la
+    salida."""
+    return f"[{MARCADORES.get(tipo, 'DATO')}]"
 
 
 def _abrir(entrada: Path) -> Paquete:

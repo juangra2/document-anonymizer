@@ -69,6 +69,8 @@ ETIQUETA_CONTRASENA = (
     r"|password|passwd"
     r"|(?:clave|clau)" + _S + r"+(?:de" + _S + r"+" + _ACCESO + r"|d" + _AP + _ACCESO
     + r"|provisional|personal|temporal|de" + _S + r"+usuari[oa]|d" + _AP + r"usuari"
+    r"|de" + _S + r"+(?:encriptaci[oó]n|cifrado|firma|seguridad|entrada|api)"
+    r"|d" + _AP + r"(?:encriptaci[oó]|xifratge|entrada|api)|de" + _S + r"+(?:signatura|seguretat)"
     r"|de" + _S + r"+" + _ACTIVACION + r"|d" + _AP + _ACTIVACION + r")"
     r"|" + _CODIGO + _S + r"+(?:de" + _S + r"+" + _ACCESO + r"|d" + _AP + _ACCESO
     + r"|de" + _S + r"+" + _ACTIVACION + r"|d" + _AP + _ACTIVACION + r")"
@@ -146,8 +148,14 @@ def _es_comun(valor: str) -> bool:
     return es_palabra_comun(valor)
 
 
+# "Cl@ve Móvil", "Cl@ve PIN", "Cl@ve Permanente": el sistema de identificacion, no un valor.
+_CL_AVE = re.compile(r"(?i)^(?:m[oó]vil|permanente|cl@ve)\W*$")
+
+
 def _vale(valor: str, tipo: str, *, pin: bool, abre_linea: bool, prosa: bool, verbo: bool,
           en_diccionario: Callable[[str], bool]) -> bool:
+    if _CL_AVE.match(valor):
+        return False
     if not valor or valor.startswith(_ABRE) or not any(c.isalnum() for c in valor):
         return False
     if len(valor) > 64 or _ETIQUETA_SOLA.match(valor):
@@ -232,6 +240,30 @@ def _es_intervencion(resto: str, en_diccionario: Callable[[str], bool]) -> bool:
             and (_es_comun(primera) or en_diccionario(primera)))
 
 
+# Otro rotulo de quien habla, o la cabecera de un ticket: el texto es una conversacion.
+_OTRO_HABLANTE = re.compile(
+    r"(?im)^" + _S + r"*(?:soporte|suport|t[eé]cnic[oa]?|agente|operador[a]?|asunto|departamento)" + _S + r"*:")
+_CONTRASENA_DETRAS = re.compile(r"(?i)" + _S + r"*(?:contrase|contrasenya|clave|clau|password|pin\b)")
+
+
+def _abre_un_turno(texto: str, inicio: int) -> bool:
+    """Si el "Usuario:" que empieza en `inicio` abre un turno de una conversacion
+    (tickets de soporte): va tras una linea en blanco, al principio o tras la
+    cabecera, y la linea siguiente no es la contraseña de unas credenciales.
+    "Usuario: Hola.\nDesde ayer...", "Usuario: zoom": quien habla, no un valor."""
+    if not _OTRO_HABLANTE.search(texto):
+        return False
+    delante = texto[:inicio].rstrip(" \t").split("\n")
+    anterior = delante[-2] if len(delante) > 1 else ""
+    if delante[-1].strip() or (len(delante) > 1 and anterior.strip()
+                               and not re.match(r"(?i)" + _S + r"*departamento" + _S + r"*:", anterior)):
+        return False
+    fin = texto.find("\n", inicio)
+    siguiente = texto[fin + 1:texto.find("\n", fin + 1) if texto.find("\n", fin + 1) != -1 else None] \
+        if fin != -1 else ""
+    return not _CONTRASENA_DETRAS.match(siguiente)
+
+
 def detectar(texto: str, en_diccionario: Callable[[str], bool] | None = None) -> list[PiiEntity]:
     """Credenciales de `texto`: por etiqueta (misma linea o siguiente) y en prosa."""
     en_diccionario = en_diccionario or _sin_diccionario
@@ -252,7 +284,7 @@ def detectar(texto: str, en_diccionario: Callable[[str], bool] | None = None) ->
         if siguiente:
             resto = resto[:siguiente.start() - inicio]
         if (tipo == "USER_ID" and abre_linea and _ES_HABLANTE.match(m.group("etiqueta"))
-                and _es_intervencion(resto, en_diccionario)):
+                and (_es_intervencion(resto, en_diccionario) or _abre_un_turno(texto, m.start()))):
             continue
         if not resto.strip():
             # La etiqueta sola: el valor, en la linea siguiente.
@@ -286,6 +318,7 @@ def detectar(texto: str, en_diccionario: Callable[[str], bool] | None = None) ->
                  en_diccionario=en_diccionario):
             añadir(tipo, a, a + len(valor))
 
+    salida.extend(en_la_frase(texto, en_diccionario))
     for patron, tipo in ((_PROSA_USUARIO, "USER_ID"), (_PROSA_CONTRASENA, "PASSWORD"),
                          (_CON_LA_CONTRASENA, "PASSWORD")):
         for m in patron.finditer(texto):
@@ -304,6 +337,97 @@ def detectar(texto: str, en_diccionario: Callable[[str], bool] | None = None) ->
                      en_diccionario=en_diccionario):
                 a = m.start("valor")
                 añadir(tipo, a, a + len(valor), 0.9)
+    return salida
+
+
+# --- en la frase, sin etiqueta con dos puntos (tickets de soporte) ----------------
+
+_PALABRA_CONTRASENA = r"(?:" + _CONTRASENA + r"|clave|clau|password)"
+_ENTRE_COMILLAS = r"[\"“'‘](?P<entre>[^\"”'’\r\n]{2,64}?)[\"”'’]"
+# "La contraseña del usuario configurado es "fresas."", "La Clave de entrada como
+# 'usuario' para ordenadores nuevos es : #kQWrt58", "la nueva Contraseña es .: X",
+# "La contraseña generada es:\nKLmQ47#tzpR" (el valor en la linea siguiente).
+_CONTRASENA_ES = re.compile(
+    _ANTES + _PALABRA_CONTRASENA + r"(?P<medio>[^\r\n.!?]{0,60}?)" + _S + r"+(?:es|és|ser[aà])"
+    + _S + r"*[.:]*" + _S + r"*(?:\r?\n" + _S + r"*)?(?:" + _ENTRE_COMILLAS + r"|(?P<suelto>\S+))",
+    re.IGNORECASE)
+# "con la contraseña\nAbCD12abcdefGHij%AB": el valor en la linea siguiente.
+_CON_LA_CONTRASENA_DEBAJO = re.compile(
+    _ANTES + r"(?:con|amb)" + _S + r"+(?:la|su|tu)" + _S + r"+" + _PALABRA_CONTRASENA + _S + r"*:?"
+    + _S + r"*\r?\n" + _S + r"*(?P<suelto>\S+)" + _S + r"*(?=\r?\n|$)", re.IGNORECASE)
+# La etiqueta sola en una fila de una tabla y el valor en la siguiente:
+# "Clave de firma\n| ab3CdeFGhIjK123LMnoP4q\n|".
+_ETIQUETA_Y_VALOR_EN_TABLA = re.compile(
+    r"(?im)^" + _S + r"*\|?" + _S + r"*(?:" + ETIQUETA_CONTRASENA + r")" + _S + r"*\|?" + _S + r"*\r?\n"
+    + _S + r"*\|" + _S + r"*(?P<suelto>\S+)" + _S + r"*\|?" + _S + r"*$")
+# Clave y valor de un programa: "usrPassword: 'X'", "password='X'", "\"usrName\":\"X\"".
+_CLAVE_DE_PROGRAMA = re.compile(
+    r"(?<![\w])(?P<clave>\w*(?i:pass(?:word)?|pwd|contrase(?:ñ|n)a|user(?:name)?|usr(?:name)?|login)\w*)"
+    r"[\"']?" + _S + r"*[:=]" + _S + r"*[\"'](?P<valor>[^\"'\s]{2,128})[\"']")
+# "Cambiados permisos a usuario jperezg.", "al usuario jperezg".
+_A_USUARIO = re.compile(
+    _ANTES + r"(?:a|al|del|para" + _S + r"+el)" + _S + r"+usuari[oa]" + _S + r"+(?P<suelto>\S+)",
+    re.IGNORECASE)
+# "Usuario en Wgial JPEREZGIL", "usuario de Sical 02310-juan".
+_USUARIO_EN_APLICACION = re.compile(
+    _ANTES + r"(?i:usuari[oa])" + _S + r"+(?i:en|de|del)" + _S + r"+(?P<app>[A-Z][\w@]{2,})" + _S
+    + r"+(?P<suelto>\S+)")
+# "Alta del acceso a Wgial 02310-JuanPe ,": acceso o alta a una aplicacion y un codigo con cifras.
+_ACCESO_A_APLICACION = re.compile(
+    _ANTES + r"(?i:acceso|alta)" + _S + r"+(?i:a|en)" + _S + r"+(?:la" + _S + r"+)?[A-Z][\w@]{2,}" + _S
+    + r"+(?P<suelto>[A-Za-z0-9][\w.\-]*\d[\w.\-]*|\d[\w.\-]*[A-Za-z][\w.\-]*)")
+# 'El usuario del equipo es "conserjeria.almansa"'.
+_USUARIO_ES_ENTRE_COMILLAS = re.compile(
+    _ANTES + r"(?i:usuari[oa])(?P<medio>[^\r\n.!?\"]{0,40}?)" + _S + r"+(?i:es|és|ser[aà])" + _S
+    + r"*:?" + _S + r"*" + _ENTRE_COMILLAS)
+# "tiene la siguiente cuenta admin.sede asociada al correo": la cuenta con un punto o
+# un guion bajo dentro, que no es un dominio.
+_CUENTA = re.compile(
+    _ANTES + r"(?i:cuenta|compte)" + _S + r"+(?P<suelto>[a-z0-9][a-z0-9\-]*[._][a-z0-9][a-z0-9._\-]*)"
+    r"(?![\w@.])")
+_DOMINIO = re.compile(r"(?i)\.(?:es|com|org|net|eu|gob|gva|cat|info)$")
+
+
+def en_la_frase(texto: str, en_diccionario: Callable[[str], bool] | None = None) -> list[PiiEntity]:
+    """Usuarios y contraseñas en la frase, sin "Usuario:" ni "Contraseña:" delante
+    (tickets de soporte reales, 28-12-2026).  Entre comillas vale cualquier
+    valor; suelto, tiene que tener cifras o simbolos, o no ser una palabra."""
+    en_diccionario = en_diccionario or _sin_diccionario
+    salida: list[PiiEntity] = []
+
+    def añadir(tipo: str, inicio: int, fin: int) -> None:
+        salida.append(PiiEntity(tipo, inicio, fin, 0.9, source=FUENTE, text=texto[inicio:fin]))
+
+    def suelto(m, tipo: str, solo_fuerte: bool) -> None:
+        valor = _limpia(m.group("suelto").strip("|"))
+        if not valor or _CL_AVE.match(valor) or len(valor) < 3 or valor.startswith(_ABRE):
+            return
+        if _fuerte(valor) or (not solo_fuerte and not _es_comun(valor) and not en_diccionario(valor)):
+            a = m.start("suelto") + m.group("suelto").find(valor)
+            añadir(tipo, a, a + len(valor))
+
+    for m in _CONTRASENA_ES.finditer(texto):
+        if m.group("entre"):
+            añadir("PASSWORD", m.start("entre"), m.end("entre"))
+        else:
+            suelto(m, "PASSWORD", solo_fuerte=True)
+    for patron in (_CON_LA_CONTRASENA_DEBAJO, _ETIQUETA_Y_VALOR_EN_TABLA):
+        for m in patron.finditer(texto):
+            suelto(m, "PASSWORD", solo_fuerte=True)
+    for m in _CLAVE_DE_PROGRAMA.finditer(texto):
+        clave = m.group("clave").lower()
+        tipo = "PASSWORD" if re.search(r"pass|pwd|contrase", clave) else "USER_ID"
+        añadir(tipo, m.start("valor"), m.end("valor"))
+    for patron in (_A_USUARIO, _USUARIO_EN_APLICACION, _ACCESO_A_APLICACION, _CUENTA):
+        for m in patron.finditer(texto):
+            if patron is _CUENTA and _DOMINIO.search(m.group("suelto")):
+                continue
+            valor = _limpia(m.group("suelto"))
+            if not _FORMA_USUARIO.fullmatch(valor):
+                continue
+            suelto(m, "USER_ID", solo_fuerte=False)
+    for m in _USUARIO_ES_ENTRE_COMILLAS.finditer(texto):
+        añadir("USER_ID", m.start("entre"), m.end("entre"))
     return salida
 
 

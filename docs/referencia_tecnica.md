@@ -168,11 +168,39 @@ resolver solapes, para que un tipo apagado no oculte ni sustituya a otro activo.
   etiqueta del nombre de usuario; «Usuario: jgarcia» sigue siéndolo. Los saludos, las siglas de
   servicio (CAU, Red SARA, VPN, AEAT…), las frases hechas («Dada de alta», «de este correo») y las
   trazas de error (`System.Web.Services…`) no son personas.
+  Con la evaluación de los tickets reales (28-12-2026) se añadieron: la firma con la barra de una
+  tabla («Un saludo, |» y «Rosario |» debajo), «A/A ROSARIO», el nombre entre paréntesis tras una
+  extensión («ext. 41234(Rosario)»), el nombre en mayúsculas con una inicial en medio («JUAN M
+  GARCÍA LÓPEZ»), las iniciales detrás («Pedro García M. P.», «GARCÍA M. P.»; «S. L.» no) y
+  «Usuario:» como hablante aunque lo que dice esté en la línea de debajo («Usuario:» y «Hola,»).
+  El filtro de frases de ticket vale también para los patrones de firma, que ya exigen mayúscula
+  en el nombre («en la firma de este correo», «firmado el alcalde» no son nombres), y descarta lo
+  que empieza por una palabra de la frase («En SECA», «Según la Ley»), lo que nombra una
+  aplicación (SECA, SEGEX, Edge, Zoom, Autofirma…) y unas siglas que no son nombre ni apellido
+  entre palabras en minúscula («Red de Riego del PDLC», «la UTE …»).
+- **Identificadores en una frase** (`pii/identificadores.py`): siete cifras y una letra son DNI
+  si la letra cuadra (falta el cero de delante) y número de expediente de Segex si no; el DNI con
+  «DNI» pegado («DNI48392017V»), con puntos o con la letra suelta, solo si la letra cuadra; el DNI
+  a medio tapar con asteriscos tras su etiqueta. Expedientes: tras «Segex», «PRE» o «PRO»; tras
+  «registro de entrada», «expediente», «exp.» o «N.º de registro» con número/año o «número de
+  año»; letra/número-año («E/04512-2025»); siglas y número/año («GP 1234/2025»), nunca una norma
+  (Ley, RD, BOE, DOGV…). Un número tras «incidencia», «solicitud», «ticket», «factura» o «caso» es
+  de gestión, no un teléfono ni un expediente. Dos documentos seguidos con dos puntos en medio
+  («DNI 48392017v : 4839201R») se tapan los dos.
+- **Tipos fijos sin distinguir mayúsculas solo donde toca**: la letra del DNI y del NIE y las
+  letras de la matrícula tienen que ser mayúsculas, o con la cuenta de control buena si van
+  sueltas («12345678 y», «y 7654321 y» o «2026 nos» no son datos). La serie de un pasaporte no es
+  una palabra («DNI 48392017», «ERROR 12345678», «CPV 45233000»). Un código con puntos tras
+  «opción», «operación», «versión» o «apartado» no es una IP. Un tipo sin marcador propio sale
+  como «[DATO]»: los nombres internos (`ROLE_TABLE_ROW`) nunca llegan a la salida.
 - **Fechas** (`pii/fechas.py`): además de las numéricas, las escritas con el día de la semana
   delante («lunes día 1 de junio», «Miércoles 27 de Marzo», «viernes, 5 de jun. de 2026 9:05»), el
   mes abreviado y la hora («1 jun 2026 11:00») y el año con punto («14 de junio de 2.024»). El día
   de la semana va con la fecha. «29/9» sin año solo es fecha tras «el», «del», «al», «hasta»,
   «desde», «antes» o «después», o con el día de la semana: «la proporción es 29/9» no lo es.
+  También en cifras con guiones o con el año en dos cifras («01-03-2025», «12/03/26», «martes
+  3-06-2025 a las 9:30»), el sello de tiempo de un programa («2025-05-12 10:22:33.123456+02») y,
+  en una conversación, la hora suelta con «a las» delante o «h» detrás («9:15 h»).
 - **Expediente en una frase**: el número que sigue a «expediente», «expedient», «exp.» o «expte.»
   (con «nº» o «núm.» opcionales) es `CASE_NUMBER` si tiene cinco caracteres o más y al menos cuatro
   cifras: «el expediente 1586285Z» (con forma de DNI), «expediente nº 2023/00412». «Los expedientes

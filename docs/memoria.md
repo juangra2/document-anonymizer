@@ -122,7 +122,14 @@ combina varias. Lo que una no ve, lo ve otra.
   en un acta o una resolución una fecha sin año suele ser la de una norma y una línea suelta con
   mayúsculas, un título. «Usuario:» al principio de un turno es el que habla, no la etiqueta de un
   nombre de usuario, y un enlace de Zoom o Teams se tapa entero, como una contraseña: quien lo
-  tiene entra en la reunión.
+  tiene entra en la reunión. La evaluación de 12.357 tickets reales contra la anotación de un
+  modelo de lenguaje (28 de diciembre) señaló lo que aún se escapaba: el DNI escrito de otras
+  formas (siete cifras, con la letra en minúscula o a medio tapar), los teléfonos entre
+  paréntesis, los números de expediente de Segex (siete cifras y una letra que no cuadra como
+  DNI), fechas con guiones, sellos de tiempo y horas, usuarios y contraseñas dentro de una frase
+  («la contraseña es …») y nombres en firmas con otra forma (iniciales, mayúsculas, «A/A»). Y lo
+  que se tapaba de más: aplicaciones (SECA, Edge), frases tras «firma» en minúscula, la palabra
+  «DNI» tomada por pasaporte y un año seguido de una palabra tomado por matrícula.
 - **Tolerancia a los errores del OCR.** Al leer un escaneo, el programa confunde a veces letras y
   cifras: lee la «B» final de un DNI como un «8», o la «O» de un IBAN como un «0». Esas confusiones
   típicas se tienen en cuenta: «48291736 8» tras la etiqueta «DNI» se reconoce como DNI porque el

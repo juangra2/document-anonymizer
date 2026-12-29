@@ -7,6 +7,11 @@ pila suelto que el modelo de lenguaje no reconoce.
   - la firma sola en su linea al final de una intervencion ("Loren"), solo en un
     texto con forma de conversacion ("Usuario: ...", "Soporte: ...").
 
+Tambien (tickets reales, 28-12-2026): el nombre en mayusculas y con una inicial
+("Buenos días JUAN M GARCÍA LÓPEZ"), tras "A/A" ("A/A ROSARIO"), la firma con la
+barra de una tabla detras ("Un saludo, |\nRosario |") y el nombre entre parentesis
+tras una extension o un telefono ("ext. 41234(Rosario)").
+
 El nombre tiene que empezar por un nombre de pila del padron: "Hola equipo",
 "Hola CAU" o "Un saludo, El equipo de Sistemas" no son nadie.  Siguen, en la
 misma linea, los apellidos que haya (palabras del padron con mayuscula).
@@ -22,16 +27,20 @@ from app.services.pii.models import PiiEntity
 FUENTE = "conversacion"
 
 _S = r"[^\S\r\n]"
-_PALABRA = r"[A-ZÁÉÍÓÚÑÜÀÈÒÏÇ][a-záéíóúñüàèòïç'’\-]+"
+_PALABRA = (r"[A-ZÁÉÍÓÚÑÜÀÈÒÏÇ](?:[a-záéíóúñüàèòïç'’\-]+|[A-ZÁÉÍÓÚÑÜÀÈÒÏÇ'’\-]+)")
+# Una inicial en medio de un nombre en mayusculas: "JUAN M GARCÍA", "Juan M. García".
+_INICIAL = r"[A-ZÁÉÍÓÚÑ]\.?"
 _SALUDO = re.compile(
     r"(?<![\w])(?i:hola|buen[oa]s" + _S + r"+(?:d[ií]as|tardes|noches)|buenas|bon" + _S + r"+dia"
+    r"|a/a|a" + _S + r"+la" + _S + r"+atenci[oó]n" + _S + r"+de"
     r"|bona" + _S + r"+(?:tarda|nit)|bones|hello|hi|dear|good" + _S + r"+(?:morning|afternoon))"
     r",?" + _S + r"+(?=" + _PALABRA + r")")
 _DESPEDIDA = re.compile(
     r"(?<![\w])(?i:un" + _S + r"+(?:cordial" + _S + r"+)?saludo|saludos(?:" + _S + r"+cordiales)?"
     r"|atentamente|cordialmente|(?:muchas" + _S + r"+)?gracias|salutacions|(?:moltes" + _S + r"+)?gr[aà]cies"
     r"|cordialment|(?:best|kind)" + _S + r"+regards|regards|best|thanks|thank" + _S + r"+you)"
-    r"(?:" + _S + r"*[,.:]?" + _S + r"*\r?\n" + _S + r"*|" + _S + r"*,?" + _S + r"+)(?=" + _PALABRA + r")")
+    r"(?:" + _S + r"*[,.:]?" + _S + r"*\|?" + _S + r"*\r?\n" + _S + r"*\|?" + _S + r"*|" + _S + r"*,?" + _S + r"+)"
+    r"(?=" + _PALABRA + r")")
 # Rotulo de quien habla: el texto es una conversacion.
 _HABLANTE = re.compile(
     r"(?im)^" + _S + r"*(?:usuari[oa]?|soporte|suport|t[eé]cnic[oa]?|agente|operador[a]?|cliente"
@@ -40,23 +49,44 @@ _LINEA_DE_FIRMA = re.compile(r"(?m)^" + _S + r"*(?P<nombre>" + _PALABRA + r"(?:"
                              + r"){0,2})" + _S + r"*$")
 
 
+_PALABRA_O_INICIAL = re.compile(_PALABRA + r"|(?<![\w])" + _INICIAL + r"(?![\w])")
+
+
 def _nombre_en(texto: str, inicio: int) -> tuple[int, int] | None:
     """El nombre que empieza en `inicio`: un nombre de pila y, en la misma linea,
-    las palabras del padron que le sigan (hasta cuatro en total)."""
+    las palabras del padron que le sigan (hasta cuatro en total, sin contar las
+    iniciales de en medio)."""
     palabras = []
-    for m in re.compile(_PALABRA).finditer(texto, inicio):
+    for m in _PALABRA_O_INICIAL.finditer(texto, inicio):
         hueco = texto[palabras[-1].end():m.start()] if palabras else texto[inicio:m.start()]
-        if hueco.strip() or "\n" in hueco or len(palabras) == 4:
+        if hueco.strip() or "\n" in hueco or len(palabras) == 5:
             break
+        if len(m.group().rstrip(".")) == 1:
+            # Una inicial, solo detras del nombre de pila y con algo detras.
+            if not palabras:
+                return None
+            palabras.append(m)
+            continue
         n = gazetteer.normalize(m.group())
         if n in CORTESIA or not gazetteer.is_person_token(n):
             break
         if not palabras and n not in gazetteer.given_names():
             return None
         palabras.append(m)
+    while palabras and len(palabras[-1].group().rstrip(".")) == 1:
+        palabras.pop()
     if not palabras:
         return None
     return palabras[0].start(), palabras[-1].end()
+
+
+_CON_INICIALES = re.compile(
+    r"(?<![\w.])(?P<n>" + _PALABRA + r"(?:" + _S + r"+" + _PALABRA + r"){0,3})" + _S
+    + r"+(?P<i>[A-ZÁÉÍÓÚÑ]\." + _S + r"[A-ZÁÉÍÓÚÑ]\.)(?![\w])")
+# El nombre entre parentesis tras una extension o un telefono: "ext. 41234(Rosario)",
+# "41235 (Ana Ruiz)".
+_TRAS_UN_NUMERO = re.compile(
+    r"(?i:ext\.?|extensi[oó]n)?" + _S + r"*\d{4,}" + _S + r"*\(" + _S + r"*(?=" + _PALABRA + r")")
 
 
 def detectar(texto: str) -> list[PiiEntity]:
@@ -67,7 +97,14 @@ def detectar(texto: str) -> list[PiiEntity]:
             salida.append(PiiEntity("PERSON", span[0], span[1], 0.85, source=FUENTE,
                                     text=texto[span[0]:span[1]]))
 
-    for patron in (_SALUDO, _DESPEDIDA):
+    # Un apellido (o nombre y apellidos) del padron con dos iniciales: "GARCÍA M. P."
+    for m in _CON_INICIALES.finditer(texto):
+        palabras = m.group("n").split()
+        if (" ".join(m.group("i").split()) not in ("S. L.", "S. A.", "C. B.", "S. C.")
+                and all(gazetteer.is_person_token(gazetteer.normalize(p)) for p in palabras)
+                and gazetteer.normalize(palabras[0]) not in CORTESIA):
+            añadir((m.start(), m.end()))
+    for patron in (_SALUDO, _DESPEDIDA, _TRAS_UN_NUMERO):
         for m in patron.finditer(texto):
             añadir(_nombre_en(texto, m.end()))
     if _HABLANTE.search(texto):

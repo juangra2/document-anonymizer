@@ -11,6 +11,12 @@ tachar todas:
   - con la hora detras, que va con la fecha: "17 de junio de 2026 12:50";
   - dia y mes en cifras, sin año, solo con algo delante que diga que es una
     fecha ("el 29/9", "viernes 29/9"): suelto, "29/9" puede ser otra cosa.
+  - en cifras con guiones o con el año en dos cifras: "01-03-2025", "1-03-2025",
+    "12/03/26", "martes 3-06-2025 a las 9:30";
+  - el sello de tiempo de un programa o un registro: "2025-05-12 10:22:33.123456+02",
+    "1980-05-12T00:00:00";
+  - en una conversacion, la hora suelta con "a las" delante o "h" detras: "a las
+    9:30", "9:15 h".
 Sin año ni dia de la semana, "el 3 de junio" solo se tapa en un texto con
 forma de conversacion ("Usuario: ...", "Soporte: ...", decidido el 21-12-2026):
 en un documento administrativo es la fecha de un acto ("con efectos del 2 de
@@ -53,13 +59,29 @@ _NUMERICA_CON_SEMANA = re.compile(
     r"(?<![\w/])" + _SEMANA + r",?" + _S + r"+" + _DIA + r"/(?:0?[1-9]|1[0-2])/(?:19|20)\d{2}"
     + r"(?:" + _HORA + r")?(?!\d)", re.IGNORECASE)
 
+# En cifras con guiones ("01-03-2025", "1-03-2025") o barras con el año en dos
+# cifras ("12/03/26"); con puntos, solo con el año entero ("12.03.2025").
+_NUMERICA_OTRAS = re.compile(
+    r"(?<![\w/.\-])" + _PREFIJO + _DIA
+    + r"(?:-(?:0?[1-9]|1[0-2])-(?:(?:19|20)\d{2}|\d{2})|/(?:0?[1-9]|1[0-2])/\d{2}"
+    r"|\.(?:0?[1-9]|1[0-2])\.(?:19|20)\d{2})(?![\w/\-]|[.,]\d)"
+    + r"(?P<hora>" + _HORA + r")?", re.IGNORECASE)
+# Sello de tiempo ISO: "2025-05-12", "2025-05-12 10:22:33.123456+02", "1980-05-12T00:00:00Z".
+_ISO = re.compile(
+    r"(?<![\w\-])(?:19|20)\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])"
+    r"(?:[T ](?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:[.,]\d{1,9})?)?(?:Z|[+-]\d{2}(?::?\d{2})?)?)?(?![\w\-])")
+# La hora suelta, en una conversacion: "a las 9:30", "9:15 h", "10:00 horas".
+_HORA_SUELTA = re.compile(
+    r"(?i)(?:(?<![\w])a" + _S + r"+las" + _S + r"+(?P<h1>(?:[01]?\d|2[0-3]):[0-5]\d)(?:" + _S + r"*h(?:oras|rs?)?\b)?"
+    r"|(?<![\d:])(?P<h2>(?:[01]?\d|2[0-3]):[0-5]\d)" + _S + r"*h(?:oras|rs?)?\b)")
+
 # La fecha de una norma: "Ley 39/2015, de 1 de octubre", "Real Decreto 203/2021, de 30 de marzo".
 _NORMA_DELANTE = re.compile(
     r"(?i)(?:\d+/(?:19|20)\d{2}|\b(?:ley|llei|decreto|decret|orden|ordre|resoluci[oó]n?|reglamento|reglament"
     r"|instrucci[oó]n?|circular|acuerdo|acord|sentencia|edicto|edicte))\b[^\n;]{0,60}?,?"
     + _S + r"*de" + _S + r"+$")
 # Lo que dice que "29/9" es una fecha: la palabra justo delante.
-_DELANTE_DE_FECHA = re.compile(r"(?i)(?<![\w])(?:el|del|al|hasta|desde|antes|despu[eé]s)" + _S + r"+$")
+_DELANTE_DE_FECHA = re.compile(r"(?i)(?<![\w])(?:el|del|al|hasta|desde|antes|despu[eé]s|d[ií]a)" + _S + r"+$")
 
 
 def detectar(texto: str) -> list[PiiEntity]:
@@ -85,4 +107,12 @@ def detectar(texto: str) -> list[PiiEntity]:
         añadir(m.start(), m.end())
     for m in _NUMERICA_CON_SEMANA.finditer(texto):
         añadir(m.start(), m.end())
+    for m in _NUMERICA_OTRAS.finditer(texto):
+        añadir(m.start(), m.end())
+    for m in _ISO.finditer(texto):
+        añadir(m.start(), m.end())
+    if conversacion:
+        for m in _HORA_SUELTA.finditer(texto):
+            a = m.start("h1") if m.group("h1") else m.start("h2")
+            añadir(a, m.end())
     return salida

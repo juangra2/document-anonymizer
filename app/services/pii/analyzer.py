@@ -29,8 +29,9 @@ from presidio_analyzer.nlp_engine import NlpEngineProvider
 
 from app.services.pii import conversacion, credenciales, fechas, gazetteer
 from app.services.pii.models import PiiEntity
+from app.services.pii import identificadores
 from app.services.pii.recognizers_es import build_spanish_pattern_recognizers
-from app.services.pii.validators_es import DNI_LETTERS, is_valid_spanish_iban
+from app.services.pii.validators_es import DNI_LETTERS, is_valid_dni, is_valid_spanish_iban
 
 logger = logging.getLogger(__name__)
 
@@ -441,19 +442,23 @@ DIRECT_REGEX_PATTERNS: list[tuple[str, str, float]] = [
         0.95,
     ),
     (
+        # La letra pegada a las cifras, en mayuscula o minuscula ("48392017v");
+        # separada por un espacio o un guion, solo en mayuscula: "el error 12345678
+        # y no me deja" no es un DNI (tickets de soporte, 28-12-2026).
         "ES_DNI",
-        r"\b\d{8}[ \t\-]?[A-HJ-NP-TV-Z]\b",
+        r"\b\d{8}(?:[A-HJ-NP-TV-Z]|[ \t\-](?-i:[A-HJ-NP-TV-Z]))\b",
         0.95,
     ),
     (
         # DNI/NIF con separadores de miles: 47.215.601-M (también sin guión).
         "ES_DNI",
-        r"\b\d{2}\.\d{3}\.\d{3}[ \t\-]?[A-HJ-NP-TV-Z]\b",
+        r"\b\d{2}\.\d{3}\.\d{3}[ \t\-]?(?-i:[A-HJ-NP-TV-Z])\b",
         0.95,
     ),
     (
+        # La X, Y o Z y la letra final, en mayuscula: "y 7654321 y" es una frase.
         "ES_NIE",
-        r"\b[XYZ][ \t\-]?\d{7}[ \t\-]?[A-HJ-NP-TV-Z]\b",
+        r"\b(?-i:[XYZ])[ \t\-]?\d{7}[ \t\-]?(?-i:[A-HJ-NP-TV-Z])\b",
         0.95,
     ),
     (
@@ -474,7 +479,7 @@ DIRECT_REGEX_PATTERNS: list[tuple[str, str, float]] = [
         # tambien como 0034 y (+34), para que entre en la barra con el numero.
         # Dot excluded from separators: IPs like 95.73.233.44 also start with 9x
         # and would be incorrectly matched (los puntos van en el patron siguiente).
-        r"(?<![\d(])(?:(?:\+|00)34[ \t\n\-]{0,3}|\(\+34\)[ \t\n\-]{0,3})?"
+        r"(?<!\d)(?:(?:\+|00)34[ \t\n\-]{0,3}|\(\+34\)[ \t\n\-]{0,3})?"
         r"(?:6|7|8|9)(?:[ \t\n\-]{0,3}\d){8}(?!\d)",
         0.85,
     ),
@@ -623,7 +628,8 @@ DIRECT_REGEX_PATTERNS: list[tuple[str, str, float]] = [
 
     (
         "LICENSE_PLATE",
-        r"\b\d{4}[- \t]?[A-Z]{3}\b",
+        # Tres consonantes en mayuscula: "el año 2026 nos sale" no es una matricula.
+        r"\b\d{4}[- \t]?(?-i:[B-DF-HJ-NP-TV-Z]{3})\b",
         0.75,
     ),
     (
@@ -1320,6 +1326,9 @@ _ETIQUETA_EXPEDIENTE_RE = re.compile(
 _PALABRAS_DE_EXPEDIENTE = {"entrada", "salida", "eixida", "registro", "registre", "número",
                            "numero", "núm", "num", "general", "del", "año", "any"}
 _EXPEDIENTE_VENTANA = 40
+_NUMERO_DE_GESTION_RE = re.compile(
+    r"(?i)\b(?:incidencia|solicitud|ticket|petici[oó]n|pedido|operaci[oó]n|c[oó]digo|caso|factura"
+    r"|tr[aá]mite|localizador)\b[^\n,.;()]{0,25}$")
 
 
 def _numero_de_expediente(text: str, inicio: int) -> bool:
@@ -1328,6 +1337,10 @@ def _numero_de_expediente(text: str, inicio: int) -> bool:
     if inicio > 0 and text[inicio - 1] in "/-" and inicio > 1 and text[inicio - 2].isalnum():
         return True
     linea = text[max(0, inicio - _EXPEDIENTE_VENTANA):inicio].rsplit("\n", 1)[-1]
+    # El numero de una incidencia, una solicitud o un ticket, en la misma frase:
+    # "El nº de incidencia que sale es 904512987", "CÓDIGO SOLICITUD 904512987".
+    if _NUMERO_DE_GESTION_RE.search(linea):
+        return True
     etiquetas = list(_ETIQUETA_EXPEDIENTE_RE.finditer(linea))
     if not etiquetas:
         return False
@@ -1405,14 +1418,17 @@ _CARGOS_DE_FIRMA = {
 _SIGNATURE_NAME_RE = re.compile(
     # (?<![\wÀ-ÿ]): la etiqueta no puede empezar a mitad de palabra
     # ("ASSIGNATURES" contiene "signat" y disparaba un falso positivo).
-    r"(?i)(?<![\wÀ-ÿ])(?:fdo\.?|signat(?:[^\S\r\n]+(?:electr[oò]nicament[^\S\r\n]+)?per)?|"
+    # Solo la etiqueta sin distinguir mayusculas: el nombre empieza por mayuscula
+    # ("en la firma de este correo", "firmado el alcalde" no son nombres; tickets
+    # de soporte, 28-12-2026).
+    r"(?<![\wÀ-ÿ])(?i:fdo\.?|signat(?:[^\S\r\n]+(?:electr[oò]nicament[^\S\r\n]+)?per)?|"
     r"firmat(?:[^\S\r\n]+per)?|firmado(?:[^\S\r\n]+(?:electr[oó]nicamente[^\S\r\n]+)?por)?|"
     # (?![\wÀ-ÿ]): el label debe terminar en límite de palabra — "signatura"
     # no es "signat" + valor "ura…".
     r"firma)(?![\wÀ-ÿ])[^\S\r\n]*:?[^\S\r\n]*"
-    r"(?P<value>" + _SIG_WORD_GUARD + r"[A-ZÁÉÍÓÚÑÜÀÈÒÏÇ][\wÀ-ÿ'’\-]+"
+    r"(?P<value>(?i:" + _SIG_WORD_GUARD + r")[A-ZÁÉÍÓÚÑÜÀÈÒÏÇ][\wÀ-ÿ'’\-]+"
     r"(?:[^\S\r\n]+(?:de|del|la|les|dels|i|y)?[^\S\r\n]*"
-    + _SIG_WORD_GUARD + r"[A-ZÁÉÍÓÚÑÜÀÈÒÏÇ][\wÀ-ÿ'’\-]+){1,4})"
+    r"(?i:" + _SIG_WORD_GUARD + r")[A-ZÁÉÍÓÚÑÜÀÈÒÏÇ][\wÀ-ÿ'’\-]+){1,4})"
 )
 
 # Administrative case-file number after an "Expedient/Expediente" label
@@ -1435,6 +1451,14 @@ _EXPEDIENTE_EN_PROSA_RE = re.compile(
 # seis letras delante de las cifras no son un pasaporte: la serie de un
 # pasaporte tiene dos o tres letras.
 _PASAPORTE_EN_CORCHETES_RE = re.compile(r"\[[^\S\r\n]*$")
+# Lo que va delante de un codigo de menu con puntos, que no es una IP.
+_CODIGO_DE_OPCION_RE = re.compile(
+    r"(?i)(?:opci[oó]n|operaci[oó]n|versi[oó]n|apartado|ep[ií]grafe|men[uú]|partida)[^\S\r\n]*:?[^\S\r\n]*$")
+# Siglas que van delante de un numero sin ser la serie de un pasaporte.
+_NO_SON_SERIE_DE_PASAPORTE = frozenset({
+    "DNI", "NIF", "NIE", "CIF", "CPV", "IVA", "CNAE", "REF", "COD", "NUM", "EXP", "RGE", "RGS", "CSV",
+    "ID", "NRE", "CCC", "IBAN", "PIN", "IP", "OK", "KO", "RCF", "PRE", "PRO", "DIR",
+})
 
 # Residential dwelling marker (floor + door): the strongest "personal address"
 # signal; an institution does not give a floor and door.  When present, the
@@ -1547,6 +1571,56 @@ def es_palabra_comun(palabra: str) -> bool:
     return bool(n) and " " not in n and n in _palabras_comunes()
 
 
+# La etiqueta de un documento, sola: nunca un dato ni parte de un nombre.
+_ETIQUETA_DE_DOCUMENTO_RE = re.compile(
+    r"(?i)(?:con[^\S\r\n]+)?(?:dni|nif|nie|cif|d\.n\.i\.?|n\.i\.f\.?|n\.i\.e\.?)(?:[^\S\r\n]*[/-][^\S\r\n]*(?:dni|nif|nie|cif))?")
+
+
+def _sin_etiqueta_de_documento(e: PiiEntity, text: str) -> PiiEntity | None:
+    """Un nombre no se lleva la etiqueta del documento que le sigue ("Ana Ruiz
+    DNI 48392017V": el nombre es "Ana Ruiz").  Si no queda nada, fuera."""
+    if e.entity_type != "PERSON":
+        return e
+    valor = text[e.start:e.end]
+    m = re.search(r"(?:[^\S\r\n]+(?:dni|nif|nie|cif|d\.n\.i\.?|n\.i\.f\.?)[:.]?)+[^\S\r\n]*$", valor, re.IGNORECASE)
+    if not m:
+        return e
+    fin = e.start + m.start()
+    if fin <= e.start:
+        return None
+    return PiiEntity(e.entity_type, e.start, fin, e.score, source=e.source, text=text[e.start:fin])
+
+
+# Dos documentos seguidos con dos puntos en medio ("DNI 48392017v : 4839201R"):
+# al quitar la etiqueta, el primero se tomaria por ella y saldria a la vista.
+_DOS_DOCUMENTOS_RE = re.compile(r"(\d{7,8}[A-Za-z])([^\S\r\n]*:[^\S\r\n]*)(\S.*)")
+
+
+def _dos_documentos(e: PiiEntity, text: str) -> list[PiiEntity]:
+    if e.entity_type not in ("ES_DNI", "ES_NIE"):
+        return [e]
+    m = _DOS_DOCUMENTOS_RE.fullmatch(text, e.start, e.end)
+    if not m:
+        return [e]
+    return [PiiEntity(e.entity_type, m.start(1), m.end(1), e.score, source=e.source, text=m.group(1)),
+            PiiEntity(e.entity_type, m.start(3), m.end(3), e.score, source=e.source, text=m.group(3))]
+
+
+# Iniciales detras de un nombre ("Pedro García M. P.", "GARCÍA M. P."), separadas
+# por un espacio; "S. L." o "C. B." son de una sociedad.
+_INICIALES_DETRAS_RE = re.compile(r"(?:[^\S\r\n]+[A-ZÁÉÍÓÚÑ]\.){1,3}(?![\w])")
+_NO_SON_INICIALES = frozenset({"S. L.", "S. A.", "C. B.", "S. C.", "S. L. U.", "S. A. U.", "S. COOP."})
+
+
+def _con_iniciales(e: PiiEntity, text: str) -> PiiEntity:
+    if e.entity_type != "PERSON":
+        return e
+    m = _INICIALES_DETRAS_RE.match(text, e.end)
+    if not m or " ".join(m.group().split()) in _NO_SON_INICIALES:
+        return e
+    return PiiEntity(e.entity_type, e.start, m.end(), e.score, source=e.source, text=text[e.start:m.end()])
+
+
 def _con_documentos_validos(merged: list[PiiEntity], candidatos: list[PiiEntity],
                             text: str) -> list[PiiEntity]:
     """Un DNI o NIE con letra de control valida no se pierde al resolver solapes.
@@ -1575,6 +1649,12 @@ def _con_documentos_validos(merged: list[PiiEntity], candidatos: list[PiiEntity]
                 continue
             for a, b in ((m.start, d.start), (d.end, m.end)):
                 trozo = text[a:b] if b > a else ""
+                # Lo que queda de un codigo sin cifras ("DNI" de "DNI 48392017"
+                # tomado por pasaporte) o la palabra DNI suelta no se tapa.
+                if _ETIQUETA_DE_DOCUMENTO_RE.fullmatch(trozo.strip(" \t:.,;'\"")) or (
+                        m.entity_type not in ("PERSON", "ADDRESS", "ORGANIZATION")
+                        and not re.search(r"\d", trozo)):
+                    continue
                 if re.search(r"[^\W_]{2}", trozo):
                     a += len(trozo) - len(trozo.lstrip())
                     b -= len(trozo) - len(trozo.rstrip())
@@ -1642,11 +1722,38 @@ def _palabras_de_frase() -> frozenset[str]:
             | _PALABRAS_DE_TRAMITE)
 
 
+#  - las aplicaciones y los programas ("SECA", "SEGEX", "Edge"): en un ticket se
+#    nombran todo el rato, y varios son tambien apellidos;
+_APLICACIONES = frozenset({
+    "SECA", "SEGEX", "SEFYCU", "SERES", "SEGRA", "SICAL", "SICALWIN", "SEFACE", "SEPADRON", "SEDIPUALBA",
+    "WGIAL", "PLACE", "FACE", "EDGE", "CHROME", "FIREFOX", "ZOOM", "TEAMS", "INSIDE", "AUTOFIRMA",
+    "SPAI", "GESTALBA", "AYTOS", "CISCO", "THUNDERBIRD", "OUTLOOK", "WINDOWS", "EXCEL", "WORD",
+    "WEBEX", "MOODLE", "SEDIPUALB@", "FIRMA@", "ACCEDA", "GEISER", "NOTIFICA", "CLAVE",
+})
+
+
 def _no_es_una_persona_de_ticket(valor: str) -> bool:
     if _CODIGO_RE.search(valor) or _RED_SARA_RE.search(valor):
         return True
     palabras = re.findall(r"[^\W\d_]+", valor)
     if any(p.isupper() and gazetteer.normalize(p) in _SIGLAS_DE_SERVICIO for p in palabras):
+        return True
+    if any(gazetteer.normalize(p) in _APLICACIONES for p in palabras):
+        return True
+    # Empieza por una palabra de la frase que no es parte de un nombre: "En SECA",
+    # "Según la Ley", "Del convenio".
+    if (palabras and palabras[0].lower() not in PiiAnalyzer._NAME_PARTICLES
+            and gazetteer.normalize(palabras[0]) in _palabras_de_frase()
+            and gazetteer.normalize(palabras[0]) not in gazetteer.given_names()):
+        return True
+    # Unas siglas que no son nombre ni apellido entre palabras en minuscula: "Red
+    # de Riego del PDLC", "la UTE Saneamientos".
+    # Las siglas de un documento ("David Ortiz DNI/NIE") no cuentan: el nombre se
+    # recorta despues (_sin_etiqueta_de_documento), no se descarta.
+    if not valor.isupper() and any(
+            len(p) >= 3 and p.isupper() and p not in ("DNI", "NIF", "NIE", "CIF")
+            and not gazetteer.is_person_token(gazetteer.normalize(p))
+            for p in palabras):
         return True
     normal = [gazetteer.normalize(p) for p in palabras if p.lower() not in PiiAnalyzer._NAME_PARTICLES]
     if not normal:
@@ -1673,7 +1780,8 @@ def _no_es_lo_que_parece(e: PiiEntity, text: str) -> bool:
             return True
         # Con un tratamiento delante ("Sra. Dña. Mas Sola") es una persona aunque sus
         # apellidos sean palabras de frase; un rotulo no basta ("Usuario: Buenos días").
-        if (e.source in ("presidio", "gazetteer_person") and _no_es_una_persona_de_ticket(valor)
+        if (e.source in ("presidio", "gazetteer_person", "deterministic_regex")
+                and _no_es_una_persona_de_ticket(valor)
                 and not _TRATAMIENTO_DELANTE_RE.search(text[:e.start].rsplit("\n", 1)[-1])):
             return True
         return (len(valor.split()) == 1 and es_palabra_comun(valor)
@@ -1861,6 +1969,8 @@ class PiiAnalyzer:
         entities.extend(self._detect_direct_regex(text, mode=mode))
         # Fechas en otras formas: sin año, mes abreviado, dia de la semana (pii/fechas.py).
         entities.extend(fechas.detectar(text))
+        # DNI y expedientes o registros en otras formas (pii/identificadores.py).
+        entities.extend(identificadores.detectar(text))
         entities.extend(self._detect_ocr_iban(text))
         entities.extend(self._detect_dni_letra_ocr(text))
         entities.extend(self._detect_correo_estropeado(text))
@@ -1888,6 +1998,9 @@ class PiiAnalyzer:
         # tests/test_palabras_comunes.py.
         entities = [e for e in entities if not _no_es_lo_que_parece(e, text)]
         entities = [self._con_apellido_en_minuscula(e, text) for e in entities]
+        entities = [r for r in (_sin_etiqueta_de_documento(e, text) for e in entities) if r]
+        entities = [_con_iniciales(e, text) for e in entities]
+        entities = [p for e in entities for p in _dos_documentos(e, text)]
 
         # Los tipos desactivados se quitan ANTES de resolver solapes.  La fusión
         # se queda con un único span por solape y descarta el resto; si un tipo
@@ -2631,6 +2744,12 @@ class PiiAnalyzer:
 
             if not value.strip():
                 continue
+            # Tras el cargo tiene que ir un nombre: "Técnico Informático" en una
+            # firma es el cargo entero, no una fila de una tabla de cargos.
+            tokens = [gazetteer.normalize(p) for p in _PALABRA_DE_NOMBRE_RE.findall(value)]
+            if not (any(t in gazetteer.given_names() for t in tokens)
+                    or sum(1 for t in tokens if gazetteer.is_person_token(t)) >= 2):
+                continue
 
             entities.append(
                 PiiEntity(
@@ -2703,6 +2822,17 @@ class PiiAnalyzer:
                 # Guard: a real passport/document number has no lowercase letters.
                 if entity_type == "PASSPORT" and value != value.upper():
                     continue
+                # "DNI 48392017", "ERROR 12345678", "CPV 45233142", "SEGRA 123456": una
+                # palabra o unas siglas y un numero, no la serie de un pasaporte
+                # (dos o tres letras).
+                delante = re.match(r"([A-Z]+)[ \t]", value)
+                if entity_type == "PASSPORT" and delante and (
+                        len(delante.group(1)) >= 4 or delante.group(1) in _NO_SON_SERIE_DE_PASAPORTE):
+                    continue
+                # La letra del DNI separada de las cifras ("12345678 Y"): solo si cuadra.
+                if (entity_type == "ES_DNI" and re.search(r"\d[ \t\-][A-Z]$", value)
+                        and not is_valid_dni(value)):
+                    continue
                 if entity_type == "PASSPORT" and (
                         sum(c.isalpha() for c in value) >= 6
                         or (_PASAPORTE_EN_CORCHETES_RE.search(text[max(0, start - 3):start])
@@ -2710,6 +2840,11 @@ class PiiAnalyzer:
                     continue
 
                 if PiiAnalyzer._looks_like_false_positive(entity_type, value):
+                    continue
+                # "la opción 1.2.34.5", "el código de operación 1.20.200.4": un
+                # codigo de menu, no una IP (tickets de soporte, 28-12-2026).
+                if entity_type == "IP_ADDRESS" and _CODIGO_DE_OPCION_RE.search(
+                        text[max(0, start - 30):start]):
                     continue
 
                 entities.append(
